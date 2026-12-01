@@ -76,9 +76,20 @@ export function soundLag(a, b, { maxLag = 120, span = 300 } = {}) {
 
 export const loudnessOf = (samples, rate = 16000) => envelope(samples, rate);
 
-/** The select expression of the keeps, moved by a picture's offset in frames. Pure. */
+/**
+ * The select expression of the keeps, moved by a picture's offset in frames. Pure.
+ * The sum is a balanced tree, not one long chain: ffmpeg's parser stops at about
+ * 100 levels and then says "Cannot allocate memory" (a 107-keep recording, 2026-12-01).
+ */
 export function selectExpression(keeps, shift = 0) {
-  return keeps.map((k) => `between(n,${k.start + shift},${k.end + shift - 1})`).join("+");
+  const terms = keeps.map((k) => `between(n,${k.start + shift},${k.end + shift - 1})`);
+  const sum = (a) => {
+    if (a.length === 1) return a[0];
+    const half = a.length >> 1;
+    const side = (b) => (b.length === 1 ? b[0] : `(${sum(b)})`);
+    return `${side(a.slice(0, half))}+${side(a.slice(half))}`;
+  };
+  return sum(terms);
 }
 
 /**

@@ -176,6 +176,15 @@ test("the sound is joined on the frames, with no click at a join", () => {
 test("the select filter takes each picture's offset", () => {
   assert.equal(selectExpression([{ start: 0, end: 30 }, { start: 60, end: 90 }]), "between(n,0,29)+between(n,60,89)");
   assert.equal(selectExpression([{ start: 0, end: 30 }], 15), "between(n,15,44)");
+  // many keeps: a balanced tree, so ffmpeg's ~100 level limit never bites
+  const many = selectExpression(Array.from({ length: 1000 }, (_, i) => ({ start: i * 10, end: i * 10 + 5 })));
+  let depth = 0;
+  let deepest = 0;
+  for (const ch of many) {
+    if (ch === "(") deepest = Math.max(deepest, ++depth);
+    else if (ch === ")") depth--;
+  }
+  assert.ok(deepest <= 12 && many.match(/between/g).length === 1000);
 });
 
 test("two files are lined up by their sound; two takes are not forced", () => {
