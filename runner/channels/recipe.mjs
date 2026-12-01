@@ -12,6 +12,7 @@
 
 import fs from "node:fs";
 import path from "node:path";
+import { voiceProblem, CONTENT_LANGUAGES, languageLabel } from "../language/index.mjs";
 import { DEFAULT_PRESET, loadPreset } from "../presets/index.mjs";
 import { DEFAULT_VOICE, VOICES } from "../providers/tts/kokoro.mjs";
 import { DEFAULT_MOOD, MOODS } from "../providers/music/synth.mjs";
@@ -19,7 +20,7 @@ import { cleanFormat, cleanShortSeconds, withFormat } from "../shorts/index.mjs"
 
 export const RECIPE_FILE = "recipe.json";
 export const RECIPE_SCHEMA = "channel-recipe/1";
-export const VOICE_KINDS = { gemini: "Gemini (free with your Gemini key, no card; speaks Khmer)", googlecloud: "Google Cloud (free up to a monthly amount, needs a card)", kokoro: "Free voice on this computer (Kokoro, English only)", elevenlabs: "My ElevenLabs voice", azure: "Azure (Khmer and the languages Google lacks)" };
+export const VOICE_KINDS = { gemini: "Gemini (free with your Gemini key, no card; speaks Khmer)", googlecloud: "Google Cloud (free up to a monthly amount, needs a card)", kokoro: "Free voice on this computer (Kokoro, English only)", elevenlabs: "My ElevenLabs voice" };
 export const MUSIC_SOURCES = { synth: "Made by code, free", own: "My own files" };
 export const ENGINES_READY = ["script", "recorded"];
 export const DEFAULT_RECORDED_PRESET = "talking-head";
@@ -80,10 +81,17 @@ export function normalizeRecipe(r, { language = "en" } = {}) {
     };
   }
   const provider = r.voice?.provider;
-  if (!VOICE_KINDS[provider]) throw new Error("Choose a voice: Gemini, Google Cloud, the free voice, ElevenLabs or Azure.");
-  if (provider === "kokoro" && !String(language).toLowerCase().startsWith("en")) throw new Error("The free voice reads English only. For this channel's language choose Gemini (free), Google Cloud, Azure or your ElevenLabs voice.");
+  if (!VOICE_KINDS[provider]) throw new Error("Choose a voice: Gemini, Google Cloud, the free voice or ElevenLabs.");
+  // the languages of every video of this recipe (DECISIONS 199): what the voice speaks, the
+  // captions, the words on screen, and what the pasted script is written in
+  const languages = cleanLanguages(r.languages, language);
+  const voiceLang = languages.voice;
+  // a voice that cannot speak the recipe's language is said here, once, not in the middle of a video
+  const problem = voiceProblem(provider, provider === "kokoro" ? "kokoro" : null, voiceLang);
+  if (problem && provider !== "kokoro") throw new Error(`${problem} Choose that voice in the recipe, or another voice language.`);
+  if (provider === "kokoro" && !String(voiceLang).toLowerCase().startsWith("en")) throw new Error("The free voice reads English only. For this channel's language choose Gemini (free), Google Cloud or your ElevenLabs voice.");
   const voice = provider === "kokoro" ? (VOICES[r.voice.voice] ? r.voice.voice : DEFAULT_VOICE) : String(r.voice.voice ?? "").trim();
-  if (!voice) throw new Error(`Choose which ${provider === "elevenlabs" ? "ElevenLabs" : provider === "googlecloud" ? "Google Cloud" : provider === "gemini" ? "Gemini" : "Azure"} voice this channel uses.`);
+  if (!voice) throw new Error(`Choose which ${provider === "elevenlabs" ? "ElevenLabs" : provider === "googlecloud" ? "Google Cloud" : "Gemini"} voice this channel uses.`);
   const on = Boolean(r.avatar?.on);
   const lookId = r.avatar?.lookId ? String(r.avatar.lookId) : null;
   if (on && !lookId) throw new Error("Choose the avatar look, or turn the avatar off.");
@@ -107,10 +115,20 @@ export function normalizeRecipe(r, { language = "en" } = {}) {
     format,
     ...(format === "short" ? { shortSeconds } : {}),
     freeOnly: r.freeOnly === true,
+    languages,
     start: cleanStart(r.start),
     directions: { script: { preset: preset.id, voice: { provider, voice, ...(r.voice.name ? { name: String(r.voice.name).slice(0, 120) } : {}) }, avatar: { on, lookId, ...(r.avatar?.name ? { name: String(r.avatar.name).slice(0, 120) } : {}) }, targetLengthMin: target }, recorded: recordedSide(r.directions?.recorded) },
   };
 }
+
+/** A recipe's four languages, each one of the app's content languages, else the channel's own. */
+export function cleanLanguages(l, language = "en") {
+  const codes = CONTENT_LANGUAGES.map((c) => c.code ?? c);
+  const own = String(language ?? "en").toLowerCase().split(/[-_]/)[0];
+  const pick = (v) => (typeof v === "string" && codes.includes(v) ? v : codes.includes(own) ? own : "en");
+  return { source: pick(l?.source), voice: pick(l?.voice), captions: pick(l?.captions), screen: pick(l?.screen) };
+}
+export const languagesLine = (l) => (l ? `${languageLabel(l.voice)} voice, ${languageLabel(l.captions)} captions, ${languageLabel(l.screen)} on screen, script in ${languageLabel(l.source)}` : "");
 
 // The script side of a recipe locked as Recorded: what it says itself when the
 // editor just switched over, else what it kept. Null: never set.

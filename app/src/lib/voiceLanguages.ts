@@ -8,7 +8,6 @@ export const VOICE_LANGUAGES: { code: string; label: string; voices: string[] }[
       "The free voice",
       "Gemini (free)",
       "Google Cloud",
-      "Azure",
       "ElevenLabs",
       "HeyGen (avatar video)"
     ]
@@ -19,7 +18,6 @@ export const VOICE_LANGUAGES: { code: string; label: string; voices: string[] }[
     "voices": [
       "Gemini (free)",
       "Google Cloud",
-      "Azure",
       "ElevenLabs",
       "HeyGen (avatar video)"
     ]
@@ -30,7 +28,6 @@ export const VOICE_LANGUAGES: { code: string; label: string; voices: string[] }[
     "voices": [
       "Gemini (free)",
       "Google Cloud",
-      "Azure",
       "ElevenLabs",
       "HeyGen (avatar video)"
     ]
@@ -41,7 +38,6 @@ export const VOICE_LANGUAGES: { code: string; label: string; voices: string[] }[
     "voices": [
       "Gemini (free)",
       "Google Cloud",
-      "Azure",
       "ElevenLabs",
       "HeyGen (avatar video)"
     ]
@@ -52,7 +48,6 @@ export const VOICE_LANGUAGES: { code: string; label: string; voices: string[] }[
     "voices": [
       "Gemini (free)",
       "Google Cloud",
-      "Azure",
       "ElevenLabs",
       "HeyGen (avatar video)"
     ]
@@ -63,7 +58,6 @@ export const VOICE_LANGUAGES: { code: string; label: string; voices: string[] }[
     "voices": [
       "Gemini (free)",
       "Google Cloud",
-      "Azure",
       "ElevenLabs",
       "HeyGen (avatar video)"
     ]
@@ -74,7 +68,6 @@ export const VOICE_LANGUAGES: { code: string; label: string; voices: string[] }[
     "voices": [
       "Gemini (free)",
       "Google Cloud",
-      "Azure",
       "ElevenLabs",
       "HeyGen (avatar video)"
     ]
@@ -85,7 +78,6 @@ export const VOICE_LANGUAGES: { code: string; label: string; voices: string[] }[
     "voices": [
       "Gemini (free)",
       "Google Cloud",
-      "Azure",
       "ElevenLabs",
       "HeyGen (avatar video)"
     ]
@@ -96,7 +88,6 @@ export const VOICE_LANGUAGES: { code: string; label: string; voices: string[] }[
     "voices": [
       "Gemini (free)",
       "Google Cloud",
-      "Azure",
       "ElevenLabs",
       "HeyGen (avatar video)"
     ]
@@ -107,7 +98,6 @@ export const VOICE_LANGUAGES: { code: string; label: string; voices: string[] }[
     "voices": [
       "Gemini (free)",
       "Google Cloud",
-      "Azure",
       "ElevenLabs",
       "HeyGen (avatar video)"
     ]
@@ -118,7 +108,6 @@ export const VOICE_LANGUAGES: { code: string; label: string; voices: string[] }[
     "voices": [
       "Gemini (free)",
       "Google Cloud",
-      "Azure",
       "ElevenLabs",
       "HeyGen (avatar video)"
     ]
@@ -129,7 +118,6 @@ export const VOICE_LANGUAGES: { code: string; label: string; voices: string[] }[
     "voices": [
       "Gemini (free)",
       "Google Cloud",
-      "Azure",
       "ElevenLabs",
       "HeyGen (avatar video)"
     ]
@@ -140,7 +128,6 @@ export const VOICE_LANGUAGES: { code: string; label: string; voices: string[] }[
     "voices": [
       "Gemini (free)",
       "Google Cloud",
-      "Azure",
       "ElevenLabs",
       "HeyGen (avatar video)"
     ]
@@ -151,7 +138,6 @@ export const VOICE_LANGUAGES: { code: string; label: string; voices: string[] }[
     "voices": [
       "Gemini (free)",
       "Google Cloud",
-      "Azure",
       "ElevenLabs",
       "HeyGen (avatar video)"
     ]
@@ -162,7 +148,6 @@ export const VOICE_LANGUAGES: { code: string; label: string; voices: string[] }[
     "voices": [
       "Gemini (free)",
       "Google Cloud",
-      "Azure",
       "ElevenLabs",
       "HeyGen (avatar video)"
     ]
@@ -173,7 +158,6 @@ export const VOICE_LANGUAGES: { code: string; label: string; voices: string[] }[
     "voices": [
       "Gemini (free)",
       "Google Cloud",
-      "Azure",
       "ElevenLabs",
       "HeyGen (avatar video)"
     ]
@@ -184,7 +168,6 @@ export const VOICE_LANGUAGES: { code: string; label: string; voices: string[] }[
     "voices": [
       "Gemini (free)",
       "Google Cloud",
-      "Azure",
       "ElevenLabs",
       "HeyGen (avatar video)"
     ]
@@ -195,7 +178,6 @@ export const VOICE_LANGUAGES: { code: string; label: string; voices: string[] }[
     "voices": [
       "Gemini (free)",
       "Google Cloud",
-      "Azure",
       "ElevenLabs",
       "HeyGen (avatar video)"
     ]
@@ -206,7 +188,6 @@ export const VOICE_LANGUAGES: { code: string; label: string; voices: string[] }[
     "voices": [
       "Gemini (free)",
       "Google Cloud",
-      "Azure",
       "ElevenLabs",
       "HeyGen (avatar video)"
     ]
@@ -217,7 +198,6 @@ export const VOICE_LANGUAGES: { code: string; label: string; voices: string[] }[
     "voices": [
       "Gemini (free)",
       "Google Cloud",
-      "Azure",
       "ElevenLabs",
       "HeyGen (avatar video)"
     ]
@@ -227,7 +207,6 @@ export const VOICE_LANGUAGES: { code: string; label: string; voices: string[] }[
     "label": "Slovenian",
     "voices": [
       "Gemini (free)",
-      "Azure",
       "ElevenLabs",
       "HeyGen (avatar video)"
     ]
@@ -238,7 +217,6 @@ export const VOICE_LANGUAGES: { code: string; label: string; voices: string[] }[
     "voices": [
       "Gemini (free)",
       "Google Cloud",
-      "Azure",
       "ElevenLabs",
       "HeyGen (avatar video)"
     ]
@@ -249,7 +227,6 @@ export const VOICE_LANGUAGES: { code: string; label: string; voices: string[] }[
     "voices": [
       "Gemini (free)",
       "Google Cloud",
-      "Azure",
       "ElevenLabs",
       "HeyGen (avatar video)"
     ]
@@ -260,7 +237,6 @@ export const VOICE_LANGUAGES: { code: string; label: string; voices: string[] }[
     "voices": [
       "Gemini (free)",
       "Google Cloud",
-      "Azure",
       "ElevenLabs",
       "HeyGen (avatar video)"
     ]
@@ -271,7 +247,6 @@ export const VOICE_LANGUAGES: { code: string; label: string; voices: string[] }[
     "voices": [
       "Gemini (free)",
       "Google Cloud",
-      "Azure",
       "ElevenLabs",
       "HeyGen (avatar video)"
     ]
@@ -282,7 +257,6 @@ export const VOICE_LANGUAGES: { code: string; label: string; voices: string[] }[
     "voices": [
       "Gemini (free)",
       "Google Cloud",
-      "Azure",
       "ElevenLabs",
       "HeyGen (avatar video)"
     ]
@@ -292,7 +266,6 @@ export const VOICE_LANGUAGES: { code: string; label: string; voices: string[] }[
     "label": "Khmer",
     "voices": [
       "Gemini (free)",
-      "Azure",
       "HeyGen (avatar video)"
     ]
   }

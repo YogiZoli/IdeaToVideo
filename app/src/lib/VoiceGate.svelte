@@ -152,7 +152,7 @@
   const reveal = () => setTimeout(() => result?.scrollIntoView({ behavior: "smooth", block: "start" }), 150);
 
   async function make() {
-    if (made && !(await ask(`Read the whole script again? ${provider === "elevenlabs" ? "This uses ElevenLabs characters from your plan" : provider === "kokoro" ? "It runs on this computer, free" : provider === "googlecloud" ? "This uses your Google Cloud key" : provider === "azure" ? "This uses your Azure key" : "This uses your Gemini key"}, and the scenes and the preview are made again after it.`, { title: "Make the voice again", kind: "warning" }))) return;
+    if (made && !(await ask(`Read the whole script again? ${provider === "elevenlabs" ? "This uses ElevenLabs characters from your plan" : provider === "kokoro" ? "It runs on this computer, free" : provider === "googlecloud" ? "This uses your Google Cloud key" : "This uses your Gemini key"}, and the scenes and the preview are made again after it.`, { title: "Make the voice again", kind: "warning" }))) return;
     busy = true;
     error = "";
     step = "Starting...";
@@ -230,7 +230,7 @@
     <span class="hidden" aria-hidden="true"></span>
   {:else if !hasKey}
     <p class="hint">
-      {provider === "gemini" ? "The free voice uses a Gemini key. Add it on Settings, Connections." : provider === "googlecloud" ? "Add your Google Cloud key on Settings, Connections (a Cloud project with Text-to-Speech turned on)." : provider === "azure" ? "Add your Azure Speech key on Settings, Connections, as region:key." : "Add your ElevenLabs key on Settings, Connections. You pay ElevenLabs directly; the free ElevenLabs plan does not allow commercial use."}
+      {provider === "gemini" ? "The free voice uses a Gemini key. Add it on Settings, Connections." : provider === "googlecloud" ? "Add your Google Cloud key on Settings, Connections (a Cloud project with Text-to-Speech turned on)." : "Add your ElevenLabs key on Settings, Connections. You pay ElevenLabs directly; the free ElevenLabs plan does not allow commercial use."}
     </p>
   {:else}
     <div class="grid">

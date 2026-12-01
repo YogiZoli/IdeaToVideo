@@ -21,7 +21,6 @@ pub const ALLOWED: &[&str] = &[
     "grok",
     "elevenlabs",
     "googlecloud",
-    "azure",
     "heygen",
     "kie",
     "vidiq",

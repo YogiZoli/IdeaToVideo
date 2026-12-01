@@ -66,9 +66,6 @@
         },
         {
           "url": "https://console.cloud.google.com/*"
-        },
-        {
-          "url": "https://portal.azure.com/*"
         }
       ]
     },

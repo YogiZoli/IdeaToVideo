@@ -46,6 +46,8 @@
     recipe = false,
     notes = [],
     recorded = false,
+    freeOnly = false,
+    vertical = false,
   }: {
     app: AppState;
     dir: string;
@@ -57,6 +59,10 @@
     render: () => void;
     recipe?: boolean; notes?: { kind?: string; text: string }[];
     recorded?: boolean;
+    // Free only (DECISIONS 199): the AI picture check is never offered, not even by hand
+    freeOnly?: boolean;
+    // a Short: its pictures are 9:16, shown whole, never cut to 16:9 (DECISIONS 199)
+    vertical?: boolean;
   } = $props();
 
   const COMMANDS = ["build-video", "visual-check", "refill-scene", "save-scenes"];
@@ -110,6 +116,7 @@
     if (built) loadVisual();
   });
   async function visualCheck() {
+    if (freeOnly) return;
     const llm = llmFor(app.config, "scenes");
     let cost: string;
     try {
@@ -297,6 +304,8 @@
           <p class="hint">Look at these yourself: {visual.stillFailing.map((x) => `scene ${x.scene} (${x.problem}${x.note ? `; ${x.note}` : ""})`).join(", ")}.</p>
         {/if}
       </div>
+    {:else if built && !locked && !recorded && freeOnly}
+      <p class="hint">Free only is on, so the AI does not check the pictures. Look at them yourself.</p>
     {:else if built && !locked && !recorded}
       <p class="hint"><button type="button" class="link" onclick={visualCheck}>Let the AI check every picture</button> against what is said (you see the price first).</p>
     {/if}
@@ -304,7 +313,7 @@
     {#if stills.length}
       <div class="stills" bind:this={grid}>
         {#each stills as s, i (s.file)}
-          <button type="button" class="still" class:on={open === i} onclick={() => (open = i)} title="Scene {s.scene} at {clock(s.at)}: click to open">
+          <button type="button" class="still" class:on={open === i} class:tall={vertical} onclick={() => (open = i)} title="Scene {s.scene} at {clock(s.at)}: click to open">
             <img src={src(s.file)} alt="Scene {s.scene}" loading="lazy" />
             <span>Scene {s.scene} · {clock(s.at)}</span>
           </button>
@@ -406,6 +415,7 @@
   .still { display: grid; gap: 4px; padding: 4px; min-height: 0; border-radius: 8px; background: var(--muted); cursor: pointer; text-align: left; font-size: 12px; font-weight: 400; border: 2px solid transparent; }
   .still.on { border-color: var(--primary); }
   .still img { width: 100%; aspect-ratio: 16 / 9; object-fit: cover; border-radius: 6px; }
+  .still.tall img { aspect-ratio: 9 / 16; object-fit: contain; background: #000; }
   .lightbox { position: fixed; inset: 0; z-index: 50; display: grid; place-items: center; }
   .backdrop { position: absolute; inset: 0; background: rgb(0 0 0 / 0.75); border: 0; border-radius: 0; cursor: zoom-out; }
   .sheet { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 12px; width: min(96vw, 1300px); max-height: 94vh; min-width: 0; }

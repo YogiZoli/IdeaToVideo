@@ -11,6 +11,7 @@
   import { avatarLooks } from "../avatars";
   import PaidClips from "./PaidClips.svelte";
   import type { ChannelState, Recipe } from "./channels";
+  import { LANGUAGES, languageOption } from "../catalog";
 
   // direction: which side it opens on, Home a script video, Video Recording Editing a recording
   let { app, state: st, direction, done, cancel }: { app: AppState; state: ChannelState; direction?: "script" | "recorded"; done: (r: Recipe) => void; cancel?: () => void } = $props();
@@ -20,6 +21,13 @@
   let busy = $state(false);
   let error = $state("");
   const language = $derived(app.config?.channel.contentLanguage ?? "en");
+  // the four languages of every video of this recipe (DECISIONS 199); a recipe saved before has
+  // none, so it starts from the Identity's content language
+  untrack(() => {
+    const own = app.config?.channel.contentLanguage ?? "en";
+    r.languages = { source: own, voice: own, captions: own, screen: own, ...(r.languages ?? {}) };
+  });
+  const LANGUAGE_ROWS = [["voice", "The voice speaks"], ["captions", "The captions"], ["screen", "The words on screen"], ["source", "The script is written in"]] as const;
   const hasEleven = $derived(!!app.keys["elevenlabs"]);
   const hasHeygen = $derived(!!app.keys["heygen"]);
   const preset = $derived(st.presets.find((p) => p.id === r.preset));
@@ -83,12 +91,12 @@
     sample = "";
   }
 
-  // Gemini, Google Cloud and Azure voices for the channel's language (DECISIONS 194, 197)
+  // Gemini and Google Cloud voices for the channel's language (DECISIONS 194, 197)
   let cloudVoices = $state<{ id: string; name: string; gender?: string | null }[]>([]);
   $effect(() => {
     const p = r.voice.provider;
-    if ((p !== "googlecloud" && p !== "azure" && p !== "gemini") || !app.keys[p] || cloudVoices.length) return;
-    runner<{ voices: { id: string; name: string; gender?: string | null }[] }>("list-voices", { narrator: { provider: p }, language })
+    if ((p !== "googlecloud" && p !== "gemini") || !app.keys[p] || cloudVoices.length) return;
+    runner<{ voices: { id: string; name: string; gender?: string | null }[] }>("list-voices", { narrator: { provider: p }, language: r.languages?.voice ?? language })
       .then((v) => (cloudVoices = v.voices))
       .catch((e) => (error = errorText(e)));
   });
@@ -176,7 +184,6 @@
         <label class:off={!app.keys.gemini}><input type="radio" name="vkind" checked={r.voice.provider === "gemini"} disabled={!app.keys.gemini} onchange={() => chooseKind("gemini")} /> {st.voiceKinds.gemini}{app.keys.gemini ? "" : " (add the Gemini key in Settings, Connections)"}</label>
         <label class:off={!app.keys.googlecloud}><input type="radio" name="vkind" checked={r.voice.provider === "googlecloud"} disabled={!app.keys.googlecloud} onchange={() => chooseKind("googlecloud")} /> {st.voiceKinds.googlecloud}{app.keys.googlecloud ? "" : " (add the key in Settings, Connections)"}</label>
         <label><input type="radio" name="vkind" checked={r.voice.provider === "kokoro"} onchange={() => chooseKind("kokoro")} /> {st.voiceKinds.kokoro}</label>
-        <label class:off={!app.keys.azure}><input type="radio" name="vkind" checked={r.voice.provider === "azure"} disabled={!app.keys.azure} onchange={() => chooseKind("azure")} /> {st.voiceKinds.azure}{app.keys.azure ? "" : " (add the key in Settings, Connections)"}</label>
         <label class:off={!hasEleven}><input type="radio" name="vkind" checked={r.voice.provider === "elevenlabs"} disabled={!hasEleven} onchange={() => chooseKind("elevenlabs")} /> {st.voiceKinds.elevenlabs}{hasEleven ? "" : " (add the key in Settings, Connections)"}</label>
       </div>
       {#if r.voice.provider === "kokoro"}
@@ -188,13 +195,13 @@
         </div>
         {#if sample}<audio controls src={sample}></audio>{/if}
         <p class="hint">Reads English. The first time it downloads its model once, about 90 MB.</p>
-      {:else if r.voice.provider === "googlecloud" || r.voice.provider === "azure" || r.voice.provider === "gemini"}
+      {:else if r.voice.provider === "googlecloud" || r.voice.provider === "gemini"}
         <select aria-label="Cloud voice" bind:value={r.voice.voice}>
           <option value="">Choose a voice</option>
           {#if r.voice.voice && !cloudVoices.some((v) => v.id === r.voice.voice)}<option value={r.voice.voice}>{r.voice.name ?? r.voice.voice}</option>{/if}
           {#each cloudVoices as v (v.id)}<option value={v.id}>{v.name}{v.gender ? ` (${v.gender})` : ""}</option>{/each}
         </select>
-        <p class="hint">{r.voice.provider === "gemini" ? "Free with your Gemini key, no card. Speaks Khmer and every language of the app. On the free tier Google may use the text to improve its products." : r.voice.provider === "googlecloud" ? "Free up to a monthly amount, then billed to your Google Cloud project. Google has no Khmer." : "Khmer and the languages Google lacks. 500,000 characters a month free; commercial use needs Azure's paid tier."}</p>
+        <p class="hint">{r.voice.provider === "gemini" ? "Free with your Gemini key, no card. Speaks Khmer and every language of the app. On the free tier Google may use the text to improve its products." : "Free up to a monthly amount, then billed to your Google Cloud project, which needs a card. Google has no Khmer."}</p>
       {:else}
         <select aria-label="ElevenLabs voice" bind:value={r.voice.voice}>
           <option value="">Choose a voice</option>
@@ -271,6 +278,25 @@
   </div>
   {/if}
 
+  {#if r.engine === "script" && r.languages}
+  <div class="row">
+    <span class="label">Languages</span>
+    <div>
+      <div class="langs">
+        {#each LANGUAGE_ROWS as [key, text] (key)}
+          <label>
+            {text}
+            <select bind:value={r.languages[key]}>
+              {#each LANGUAGES as l (l.code)}<option value={l.code}>{languageOption(l)}</option>{/each}
+            </select>
+          </label>
+        {/each}
+      </div>
+      <p class="hint">Every video of this recipe starts with these. "The script is written in" is the language of the text you paste: when it differs from the others, the app translates it and you look it over on the Script tab. Saving the recipe checks that the voice speaks the voice language.</p>
+    </div>
+  </div>
+  {/if}
+
   {#if r.engine === "script"}
   <div class="row">
     <span class="label">Format</span>
@@ -323,6 +349,9 @@
   h2 { margin: 0; font-size: 18px; }
   .row { display: grid; grid-template-columns: 90px minmax(0, 1fr); gap: 12px; align-items: start; padding-top: 12px; border-top: 1px solid var(--border); }
   .label { font-weight: 600; font-size: 14px; }
+  .langs { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 10px; margin-bottom: 6px; }
+  .langs label { display: grid; gap: 4px; font-size: 13px; }
+  .langs select { max-width: 100%; }
   .opts { display: grid; gap: 6px; margin-bottom: 8px; }
   .opts label, .row > div > label { font-size: 14px; display: flex; gap: 8px; align-items: center; }
   .off { color: var(--muted-foreground); }

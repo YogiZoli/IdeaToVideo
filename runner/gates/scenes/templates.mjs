@@ -342,7 +342,7 @@ export function ruleParams(template, sentences) {
 function ruleWords(template, sentences) {
   // the words of one sentence: a line made across two reads as nonsense (a shot cut
   // from the words before another shot can hold the end of one and the start of the next)
-  const first = String(sentences[0]?.text ?? "").split(/(?<=[.!?])(?<![ap]\.m\.)\s+/)[0];
+  const first = String(sentences[0]?.text ?? "").split(/(?<=[.!?។៕।。！？])(?<![ap]\.m\.)\s+/)[0];
   const ws = wordsOf(first);
   if (!ws.length) return null;
   const said = sentences.map((s) => s.text).join(" ");
@@ -356,13 +356,19 @@ function ruleWords(template, sentences) {
   };
   switch (template.id) {
     case "statement": {
+      // two lines need two pieces: a sentence of one piece (Khmer writes a phrase without spaces)
+      // would show the same words twice (DECISIONS 199), so another template takes it
+      if (ws.length < 2) return null;
       const a = Math.min(5, Math.ceil(ws.length / 2));
-      return { line1: upTo(0, a).join(" "), line2: upTo(a, 4).join(" ") || longest(ws) };
+      const line2 = upTo(a, 4).join(" ");
+      return line2 ? { line1: upTo(0, a).join(" "), line2 } : null;
     }
     case "word":
       return { word: longest(ws) };
     case "highlight": {
       const line = upTo(0, 6);
+      // a mark that is the whole line says it twice
+      if (line.length < 2) return null;
       return { line: line.join(" "), mark: longest(line) };
     }
     case "title":

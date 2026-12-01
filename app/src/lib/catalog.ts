@@ -10,7 +10,7 @@ export type Provider = { id: string; label: string; model: string; keyUrl: strin
 
 export const LLM_PROVIDERS: Provider[] = [
   { id: "gemini", label: "Gemini", model: "gemini-3.5-flash", keyUrl: "https://aistudio.google.com/apikey", note: "Free tier available. Recommended to start." },
-  { id: "openrouter", label: "OpenRouter", model: "openrouter/auto", keyUrl: "https://openrouter.ai/keys", note: "One key, many models." },
+  { id: "openrouter", label: "OpenRouter", model: "free", keyUrl: "https://openrouter.ai/keys", note: "One key, many models. The best free model needs no credit: 50 requests a day, 1,000 after a 10 USD purchase." },
   { id: "claude", label: "Claude", model: "claude-sonnet-5-5", keyUrl: "https://console.anthropic.com/settings/keys" },
   { id: "openai", label: "ChatGPT (OpenAI API)", model: "", keyUrl: "https://platform.openai.com/api-keys", note: "Type the model name you want to use." },
   { id: "deepseek", label: "DeepSeek", model: "deepseek-chat", keyUrl: "https://platform.deepseek.com/api_keys" },
@@ -35,7 +35,10 @@ export const MODEL_CHOICES: Record<string, ModelChoice[]> = {
     { id: "gemini-3.5-flash", label: "Gemini 3.5 Flash", efforts: LMH },
     { id: "gemini-3.1-flash-lite", label: "Gemini 3.1 Flash Lite", efforts: LMH },
   ],
-  openrouter: [{ id: "openrouter/auto", label: "OpenRouter Auto", efforts: LMH }],
+  openrouter: [
+    { id: "free", label: "Best free model (DeepSeek, Qwen or Gemma, whichever is free today)", efforts: [] },
+    { id: "openrouter/auto", label: "OpenRouter Auto (paid, needs credit)", efforts: LMH },
+  ],
   deepseek: [{ id: "deepseek-chat", label: "DeepSeek Chat", efforts: [] }],
 };
 // providers whose typed-in model names may take an effort
@@ -51,7 +54,6 @@ export function effortChoices(provider: string, model: string): string[] {
 export const SERVICE_KEY_URLS: Record<string, string> = {
   elevenlabs: "https://elevenlabs.io/app/settings/api-keys",
   googlecloud: "https://console.cloud.google.com/apis/credentials",
-  azure: "https://portal.azure.com/#create/Microsoft.CognitiveServicesSpeechServices",
   heygen: "https://app.heygen.com/settings?nav=API",
   kie: "https://kie.ai/api-key",
   vidiq: "https://app.vidiq.com/account/settings/mcp",
@@ -63,7 +65,7 @@ export const SERVICE_KEY_URLS: Record<string, string> = {
 // written from the runner's table, DECISIONS 195). `voice`: the older Gemini default per language.
 const OLD_VOICE: Record<string, string> = { en: "en-US-AndrewNeural", hu: "hu-HU-TamasNeural", de: "de-DE-ConradNeural", es: "es-ES-AlvaroNeural", fr: "fr-FR-HenriNeural", it: "it-IT-DiegoNeural", pt: "pt-BR-AntonioNeural", nl: "nl-NL-MaartenNeural", pl: "pl-PL-MarekNeural", ro: "ro-RO-EmilNeural", km: "km-KH-PisethNeural" };
 export const LANGUAGES: { code: string; label: string; voice: string; voices: string[] }[] = VOICE_LANGUAGES.map((l) => ({ ...l, voice: OLD_VOICE[l.code] ?? OLD_VOICE.en }));
-/** "Khmer: Azure, HeyGen (avatar video)", for a language list. */
+/** "Khmer: Gemini (free), HeyGen (avatar video)", for a language list. */
 export const languageOption = (l: { label: string; voices: string[] }) => `${l.label}: ${l.voices.length ? l.voices.join(", ") : "no voice yet"}`;
 
 export const DEFAULT_PRESET = "blue-professional";
@@ -93,7 +95,6 @@ export const narratorProvider = (p: string | undefined) => (p === "edge-tts" || 
 export const VOICE_SERVICES: { id: string; label: string; note: string }[] = [
   { id: "gemini", label: "Gemini (free)", note: "Free with your Gemini key, no card. Speaks Khmer and every language of the app." },
   { id: "googlecloud", label: "Google Cloud", note: "Free up to 4 million characters a month (Standard voices), then billed to your Google Cloud project, which needs a card. No Khmer." },
-  { id: "azure", label: "Azure", note: "For Khmer and the languages Google lacks. 500,000 characters a month free; commercial use needs Azure's paid tier." },
   { id: "elevenlabs", label: "ElevenLabs", note: "Your own cloned voice. Paid by your ElevenLabs plan. No Khmer." },
   { id: "kokoro", label: "Free voice on this computer", note: "Kokoro, English only, no key." },
 ];

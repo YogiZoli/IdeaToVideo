@@ -58,7 +58,7 @@
       "required": ["provider"],
       "additionalProperties": false,
       "properties": {
-        "provider": {"enum": ["gemini", "elevenlabs", "edge-tts", "kokoro", "googlecloud", "azure"]},
+        "provider": {"enum": ["gemini", "elevenlabs", "edge-tts", "kokoro", "googlecloud"]},
         "voice": {"type": ["string", "null"], "maxLength": 200}
       }
     },

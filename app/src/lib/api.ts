@@ -51,7 +51,7 @@ export type Config = {
     /** The natural-voice pass after the script (DECISIONS 88), off by default. */
     humanize?: "off" | "light" | "strong";
   };
-  narrator: { provider: "edge-tts" | "elevenlabs" | "gemini" | "kokoro" | "googlecloud" | "azure"; voice?: string | null };
+  narrator: { provider: "edge-tts" | "elevenlabs" | "gemini" | "kokoro" | "googlecloud"; voice?: string | null };
   avatar?: { enabled: boolean; lookId?: string | null; engine?: "avatar_iii" | "avatar_iv" | "avatar_v"; style?: AvatarStyle; position?: AvatarPosition; size?: AvatarSize };
   research?: { vidiq: boolean };
   defaults?: { scriptTemplate?: "ownership"; autopilot?: boolean; targetLengthMin?: number };
