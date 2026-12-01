@@ -18,12 +18,52 @@ export const PROVIDERS = {
   // overloaded (5xx) after the retries: the same request once more on the
   // other Gemini model, before the user sees an error (Zoltan, 2026-10-01)
   gemini: { label: "Gemini", baseUrl: "https://generativelanguage.googleapis.com/v1beta/openai/", model: "gemini-3.5-flash", jsonMode: true, fallbackModels: ["gemini-3.5-flash", "gemini-3.8-flash", "gemini-3.1-flash-lite"] },
-  openrouter: { label: "OpenRouter", baseUrl: "https://openrouter.ai/api/v1/", model: "openrouter/auto", jsonMode: true },
+  // "free": the best model OpenRouter offers at no cost today (DECISIONS 199); "free:2" the second
+  // best, and so on, so a busy free model hands over to the next free one, never to a paid one
+  openrouter: { label: "OpenRouter", baseUrl: "https://openrouter.ai/api/v1/", model: "free", jsonMode: true, fallbackModels: ["free:2", "free:3"] },
   claude: { label: "Claude", baseUrl: "https://api.anthropic.com/v1/", model: "claude-sonnet-5-5", jsonMode: false, native: true },
   openai: { label: "ChatGPT (OpenAI API)", baseUrl: "https://api.openai.com/v1/", model: null, jsonMode: true },
   deepseek: { label: "DeepSeek", baseUrl: "https://api.deepseek.com/", model: "deepseek-chat", jsonMode: true },
   grok: { label: "Grok (xAI)", baseUrl: "https://api.x.ai/v1/", model: null, jsonMode: true },
 };
+
+// ---- OpenRouter's free models (DECISIONS 199) ---------------------------------------------
+// OpenRouter lists its models publicly; a model whose id ends in ":free" costs nothing (50 requests a
+// day with no credit bought, 1,000 after a 10 USD purchase). Which ones are free changes, so the
+// list is read when needed (once per run) and the best are taken in this order: DeepSeek, Qwen,
+// Gemma 4 31B, Nemotron Ultra, other Gemma, Nemotron Super, Llama, then any other of a useful size.
+const FREE_PREFER = [/deepseek/i, /qwen/i, /gemma-4-31b/i, /nemotron.*ultra/i, /gemma/i, /nemotron.*super/i, /llama/i];
+// a tiny model (1.7b, nano, mini) or one that is not for text
+const FREE_SKIP = /(^|[-/])(\d(\.\d)?b|nano|tiny|mini)\b|guard|embed|tts|audio/i;
+let freeList = null;
+export function rankFreeModels(models) {
+  const free = models.filter((m) => typeof m?.id === "string" && m.id.endsWith(":free") && !FREE_SKIP.test(m.id));
+  const score = (id) => {
+    const i = FREE_PREFER.findIndex((rx) => rx.test(id));
+    return i < 0 ? FREE_PREFER.length : i;
+  };
+  return free.sort((a, b) => score(a.id) - score(b.id) || (b.context_length ?? 0) - (a.context_length ?? 0)).map((m) => m.id);
+}
+export function resetFreeModels() {
+  freeList = null;
+}
+async function freeModel(which, fetchImpl) {
+  if (!freeList) {
+    let res;
+    try {
+      res = await fetchImpl("https://openrouter.ai/api/v1/models", { signal: AbortSignal.timeout(15000) });
+    } catch (e) {
+      throw new LlmError(`Could not reach OpenRouter: ${e?.message ?? e}`, { retryable: true });
+    }
+    if (!res.ok) throw new LlmError(`OpenRouter did not list its models (HTTP ${res.status}).`, { status: res.status, retryable: res.status >= 500 });
+    freeList = rankFreeModels((await res.json().catch(() => ({})))?.data ?? []);
+  }
+  const n = Number(String(which).split(":")[1] ?? 1);
+  const id = freeList[n - 1];
+  if (!id) throw new LlmError(n === 1 ? "OpenRouter has no free model right now. Choose another AI in Settings." : "OpenRouter has no other free model right now.", { status: 429 });
+  return id;
+}
+const isFreeChoice = (provider, model) => provider === "openrouter" && /^free(:\d+)?$/.test(String(model ?? ""));
 
 export class LlmError extends Error {
   constructor(message, { status, retryable = false, offline = false } = {}) {
@@ -225,8 +265,9 @@ async function chatOnce({ provider, apiKey, model, effort = null, messages, json
   const p = PROVIDERS[provider];
   if (!p) throw new LlmError(`Unknown provider: ${provider}`);
   if (!apiKey) throw new LlmError(`No API key set for ${p.label}. Add it in Settings.`);
-  const useModel = model || p.model;
+  let useModel = model || p.model;
   if (!useModel) throw new LlmError(`Pick a model for ${p.label} in Settings.`);
+  if (isFreeChoice(provider, useModel)) useModel = await freeModel(useModel, fetchImpl);
 
   if (p.native) {
     // the SDK retries 429, 5xx and network errors itself (twice)

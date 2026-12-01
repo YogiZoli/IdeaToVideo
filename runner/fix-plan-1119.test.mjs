@@ -127,12 +127,12 @@ test("no ElevenLabs model speaks Khmer; HeyGen does inside an avatar video", () 
   assert.equal(canSpeak("heygen", "avatar-video", "km"), true);
   assert.equal(canSpeak("elevenlabs", "eleven_v4", "hu"), true);
   assert.equal(canSpeak("kokoro", "kokoro", "hu"), false);
-  assert.equal(voiceProblem("elevenlabs", "eleven_v3", "km"), "ElevenLabs cannot speak Khmer with eleven_v3. Gemini (free), Azure or HeyGen inside an avatar video can.");
-  assert.equal(canSpeak("azure", null, "km"), true);
+  assert.equal(voiceProblem("elevenlabs", "eleven_v3", "km"), "ElevenLabs cannot speak Khmer with eleven_v3. Gemini (free) or HeyGen inside an avatar video can.");
+  assert.equal(canSpeak("azure", null, "km"), false, "Azure was taken out (DECISIONS 199)");
   assert.equal(canSpeak("googlecloud", null, "km"), false, "Google has no Khmer (its voice list, 2026-11-19)");
   assert.equal(voiceProblem("elevenlabs", "eleven_v4", "en"), null);
   assert.equal(voiceProblem("unknown-voice", null, "km"), null, "a provider the table does not know is not judged");
-  assert.deepEqual(speakersOf("km"), [{ provider: "gemini", model: "gemini" }, { provider: "azure", model: "azure" }, { provider: "heygen", model: "avatar-video" }]);
+  assert.deepEqual(speakersOf("km"), [{ provider: "gemini", model: "gemini" }, { provider: "heygen", model: "avatar-video" }]);
 });
 
 test("the free Gemini voice speaks Khmer and every content language (DECISIONS 197)", () => {
@@ -244,7 +244,7 @@ test("the window's language list is the runner's, with who speaks each", async (
   assert.equal(fs.readFileSync(OUT, "utf8").replace(/\r\n/g, "\n"), source(), "run node scripts/make-language-list.mjs");
   const { languageList } = await import("../scripts/make-language-list.mjs");
   const km = languageList().find((l) => l.code === "km");
-  assert.deepEqual(km.voices, ["Gemini (free)", "Azure", "HeyGen (avatar video)"]);
+  assert.deepEqual(km.voices, ["Gemini (free)", "HeyGen (avatar video)"]);
   assert.ok(!languageList().find((l) => l.code === "hu").voices.includes("The free voice"), "the free voice is English only");
 });
 
@@ -252,7 +252,6 @@ test("the window's language list is the runner's, with who speaks each", async (
 
 import { keyPhrase, keyWord } from "./gates/scenes/keyphrase.mjs";
 import * as googlecloud from "./providers/tts/googlecloud.mjs";
-import * as azure from "./providers/tts/azure.mjs";
 import { writeWav } from "./providers/tts/gemini.mjs";
 import { screenTexts, applyScreenTexts } from "./language/screen.mjs";
 
@@ -277,23 +276,6 @@ test("Google Cloud: one call per sentence, each sentence's words in its own time
   assert.equal(seen[0].body.voice.languageCode, "hu-HU");
   assert.equal(r.ext, "wav");
   assert.equal(r.words.find((w) => w.text === "Igyál").start, 1.25, "the second sentence starts after the first and the gap");
-});
-
-test("Azure: the key is region:key, Khmer goes as km-KH SSML, a refused key is one sentence", async () => {
-  assert.throws(() => azure.splitKey("abc"), /region:key/);
-  assert.deepEqual(azure.splitKey("SoutheastAsia:abc"), { region: "southeastasia", key: "abc" });
-  let body = "";
-  let url = "";
-  const ok = async (u, init) => {
-    url = u;
-    body = init.body;
-    return new Response(wav(0.5), { status: 200 });
-  };
-  const r = await azure.speak({ apiKey: "southeastasia:abc", fetchImpl: ok, voiceId: "km-KH-SreymomNeural", text: "សួស្តី។" });
-  assert.match(url, /^https:\/\/southeastasia\.tts\.speech\.microsoft\.com\//);
-  assert.match(body, /xml:lang="km-KH"><voice name="km-KH-SreymomNeural">សួស្តី។<\/voice>/);
-  assert.equal(r.words.length, 1);
-  await assert.rejects(azure.speak({ apiKey: "westeurope:bad", fetchImpl: async () => new Response("no", { status: 401 }), voiceId: "km-KH-PisethNeural", text: "a." }), /Azure refused the key/);
 });
 
 test("the words on screen: text params translated, objects, numbers and keywords never", () => {

@@ -530,7 +530,7 @@ async function templateScenes({ projectDir, identityDir, look, llm }) {
     const next = setGate(loadProject(projectDir), "scenes", { state: project.autopilot ? "approved" : "pending", mode: llm && !r.timedOut ? "recommended" : "default" });
     saveProject(projectDir, next);
     appendLog(projectDir, `scenes: done, ${r.scenes} scenes from ${r.parts} part${r.parts === 1 ? "" : "s"}, ${r.byRule} by rule${r.warnings.length ? `; ${r.warnings.slice(0, 3).join(" ")}` : ""}`);
-    return { ...r, ...(await sceneRows(projectDir, { off: offOf(look) })), gate: next.gates.scenes, status: next.status };
+    return { gaps: [], ...r, ...(await sceneRows(projectDir, { off: offOf(look) })), gate: next.gates.scenes, status: next.status };
   } catch (e) {
     saveProject(projectDir, setGate(loadProject(projectDir), "scenes", { state: "failed", error: String(e.message).slice(0, 2000) }));
     appendLog(projectDir, `scenes: failed, ${e.message}`);
@@ -1047,7 +1047,7 @@ const commands = {
   "list-voices": async ({ narrator, language = "en" }) => {
     const p = VOICE_PROVIDERS[narrator?.provider];
     if (!p?.listVoices) throw new Error(`No voice list for ${narrator?.provider}.`);
-    // Google and Azure list the voices of one language (DECISIONS 194)
+    // Google lists the voices of one language (DECISIONS 194)
     return { voices: await p.listVoices({ apiKey: key(), language: String(language ?? "en").split("-")[0] }) };
   },
 
@@ -1219,8 +1219,9 @@ const commands = {
         addNote(projectDir, "scenes", `The AI did not make the scene plan in time (${failed.length} ${failed.length === 1 ? "try" : "tries"}, at most ${limit} seconds each), so the free rule-made plan was used. You can plan again with AI on the Scenes tab.`);
         project = setGate(loadProject(projectDir), "scenes", { state: project.autopilot ? "approved" : "pending", mode: "default" });
         saveProject(projectDir, project);
-        appendLog(projectDir, `scenes: the rule-made plan instead, ${simple.scenes} scenes`);
-        return { ...simple, fellBack: true, ...(await sceneRows(projectDir, { off: offOf(look) })), gate: project.gates.scenes, status: project.status };
+        const count = Array.isArray(simple.scenes) ? simple.scenes.length : simple.scenes;
+        appendLog(projectDir, `scenes: the rule-made plan instead, ${count} scenes`);
+        return { gaps: [], warnings: [], ...simple, fellBack: true, ...(await sceneRows(projectDir, { off: offOf(look) })), gate: project.gates.scenes, status: project.status };
       }
       brollBack(projectDir);
       project = setGate(loadProject(projectDir), "scenes", { state: project.autopilot ? "approved" : "pending", mode: "recommended" });

@@ -22,7 +22,8 @@
   import StockPanel from "./StockPanel.svelte";
   import { llmFor, describeLlm, aiWithKey } from "./llm";
 
-  let { app, dir, gate, voiceApproved, changed, goto, next, saved }: { app: AppState; dir: string; gate?: Gate; voiceApproved: boolean; changed: () => Promise<void>; goto: (t: TabId) => void; next: TabId; saved: (s: AppState) => void } = $props();
+  // freeOnly (DECISIONS 199): the recipe's Free only holds here too, the plan is made by rule
+  let { app, dir, gate, voiceApproved, changed, goto, next, saved, freeOnly = false }: { app: AppState; dir: string; gate?: Gate; voiceApproved: boolean; changed: () => Promise<void>; goto: (t: TabId) => void; next: TabId; saved: (s: AppState) => void; freeOnly?: boolean } = $props();
 
   type Row = {
     index: number; from: string; to: string; start: number | null; duration: number | null; said: string;
@@ -87,7 +88,8 @@
     step = label;
     try {
       const r = await runner<T & Table>(command, { projectDir: dir, ...request });
-      table = r;
+      // a plan made by rule has no AI gaps or notes: the table always has both lists
+      table = { ...r, gaps: r.gaps ?? [], warnings: r.warnings ?? [] };
       edits = {};
       await changed();
     } catch (e) {
@@ -113,6 +115,12 @@
     }
   }
   async function plan() {
+    if (freeOnly) {
+      if (table.rows.length && !stale && !(await ask("Plan the scenes again, by rule (Free only is on)? The scenes in this table are replaced.", { title: "Plan again", kind: "warning" }))) return;
+      await run("simple-scenes", { look }, "Planning without AI (Free only)...");
+      await screenWords();
+      return;
+    }
     const cost = await price("scenes-estimate", { llm: stepLlm, look });
     if (cost === null) return;
     const again = table.rows.length && !stale ? " The scenes in this table are replaced." : "";
@@ -272,16 +280,16 @@
           <p class="note">Notes only: they do not stop the approval.</p>
         </div>
       {/if}
-      {#if table.gaps.length}<p class="hint">For {table.gaps.length} sentence{table.gaps.length > 1 ? "s" : ""} the AI would have liked a scene type the app does not have yet. This is noted in the project log.</p>{/if}
+      {#if table.gaps?.length}<p class="hint">For {table.gaps.length} sentence{table.gaps.length > 1 ? "s" : ""} the AI would have liked a scene type the app does not have yet. This is noted in the project log.</p>{/if}
       <BrollPanel {app} {dir} tableChanged={async () => { await load(); await changed(); }} />
       <StockPanel {app} {dir} />
     {/if}
 
     <div class="actionbar">
       {#if !table.rows.length || stale}
-        <span class="say">The AI plans every scene in about a minute. No AI at hand? The simple plan works without it.</span>
+        <span class="say">{freeOnly ? "Free only is on: the scenes are planned by rule, with the style's own figures, at no cost." : "The AI plans every scene in about a minute. No AI at hand? The simple plan works without it."}</span>
         <Advanced><button type="button" disabled={locked} onclick={simple}>Simple plan without AI</button></Advanced>
-        <button type="button" class="primary" disabled={locked} onclick={plan}>Plan scenes (Recommended)</button>
+        <button type="button" class="primary" disabled={locked} onclick={plan}>{freeOnly ? "Plan scenes (free)" : "Plan scenes (Recommended)"}</button>
       {:else}
         {#if approved && !dirty}
           <span class="say"><b>Approved.</b> Next: {tabLabel(next)}.</span>

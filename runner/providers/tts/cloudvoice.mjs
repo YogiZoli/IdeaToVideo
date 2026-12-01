@@ -1,4 +1,4 @@
-// cloudvoice.mjs: what the Google Cloud and the Azure voice share (DECISIONS 194). Both return audio
+// cloudvoice.mjs: the Google Cloud voice's reading by sentence (DECISIONS 194). It returns audio
 // without word timings, so, as for the Gemini voice, each sentence is one call, the pieces are
 // joined with a short gap, and the words inside a sentence are placed by their letters: every
 // sentence starts and ends exactly where it is said. A busy service is tried again (patiently);

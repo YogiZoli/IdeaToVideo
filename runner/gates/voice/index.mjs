@@ -12,7 +12,7 @@
 // the measurement. The key comes in as apiKey and goes nowhere else.
 
 import fs from "node:fs";
-import { videoLanguages, voiceProblem, languageLabel } from "../../language/index.mjs";
+import { videoLanguages, voiceProblem, languageLabel, lettersProblem } from "../../language/index.mjs";
 import { translatedScriptFile } from "../../language/translate.mjs";
 import path from "node:path";
 import { createHash } from "node:crypto";
@@ -21,12 +21,11 @@ import * as elevenlabs from "../../providers/tts/elevenlabs.mjs";
 import * as gemini from "../../providers/tts/gemini.mjs";
 import * as kokoro from "../../providers/tts/kokoro.mjs";
 import * as googlecloud from "../../providers/tts/googlecloud.mjs";
-import * as azure from "../../providers/tts/azure.mjs";
 import { synthLoop } from "../../providers/music/synth.mjs";
 import { joinBlocks, mix, duration, clipAudio, silence } from "../../audio.mjs";
 import * as elevenlabsMusic from "../../providers/music/elevenlabs.mjs";
 
-export const VOICE_PROVIDERS = { elevenlabs, gemini, kokoro, googlecloud, azure };
+export const VOICE_PROVIDERS = { elevenlabs, gemini, kokoro, googlecloud };
 // The ElevenLabs models gate 2 offers. Eleven v4 (2026-09-28) is the default
 // since 2026-10-06 (Zoltan: clearly better, Hungarian works); Multilingual v2
 // stays for a voice that sounds better with it.
@@ -60,6 +59,9 @@ export async function makeVoice({ projectDir, narrator, apiKey, music = null, la
   if (!fs.existsSync(md)) throw new Error(voiceLang !== langs.source ? `The voice speaks ${languageLabel(voiceLang)}, but the script has no ${languageLabel(voiceLang)} translation yet. Make it on the Script tab and look it over.` : "There is no script yet. Write and approve the script first.");
   const blocks = narrationFromMarkdown(fs.readFileSync(md, "utf8"));
   if (!blocks.length) throw new Error("The script has no text to read aloud.");
+  // a Khmer voice never reads an English script as if it were Khmer (DECISIONS 199)
+  const wrongLetters = lettersProblem(blocks.map((b) => b.text).join(" "), voiceLang);
+  if (wrongLetters) throw new Error(wrongLetters);
 
   const audioDir = path.join(projectDir, "audio");
   const blockDir = path.join(audioDir, "blocks");

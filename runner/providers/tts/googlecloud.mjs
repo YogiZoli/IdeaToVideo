@@ -1,6 +1,6 @@
 // googlecloud.mjs: Google Cloud Text-to-Speech with the user's own key (DECISIONS 194), the default
 // voice for every language Google speaks. Google's list has no Khmer (checked 2026-11-19): Khmer
-// goes to Azure. Standard voices are free for the first 4 million characters a month (Google's
+// goes to the Gemini voice. Standard voices are free for the first 4 million characters a month (Google's
 // pricing page); after the free part Google bills the user's own Cloud project.
 //   listVoices  the voices for a language, best first
 //   speak       one block of text -> WAV bytes + word timings (cloudvoice.mjs)

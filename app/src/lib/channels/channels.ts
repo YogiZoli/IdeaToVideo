@@ -5,7 +5,7 @@ export type Recipe = {
   schema?: string;
   engine: "script" | "recorded";
   preset: string;
-  voice: { provider: "kokoro" | "gemini" | "elevenlabs" | "googlecloud" | "azure" | "recording"; voice: string; name?: string };
+  voice: { provider: "kokoro" | "gemini" | "elevenlabs" | "googlecloud" | "recording"; voice: string; name?: string };
   avatar: { on: boolean; lookId: string | null; name?: string; engine?: string; layout?: string };
   music: { on: boolean; source: "synth" | "own"; mood: string };
   broll?: { on: boolean };
@@ -15,6 +15,8 @@ export type Recipe = {
   format?: "long" | "short";
   // Free only: every paid step is skipped without a question (DECISIONS 192)
   freeOnly?: boolean;
+  // the four languages of every video of this recipe (DECISIONS 199)
+  languages?: { source: string; voice: string; captions: string; screen: string };
   shortSeconds?: number;
   updatedAt?: string;
   // what the start screen begins with, and the other direction's choices (phase 3)
@@ -121,14 +123,21 @@ export function recipeLines(r: Recipe, presets: PresetCard[], freeVoices: FreeVo
   return [
     { label: "Engine", value: "Script" },
     { label: "Style", value: preset },
-    { label: "Voice", value: r.voice.provider === "kokoro" ? `${free}, free, on this computer` : r.voice.provider === "gemini" ? `${r.voice.name ?? r.voice.voice}, Gemini, free` : r.voice.provider === "googlecloud" ? `${r.voice.name ?? r.voice.voice}, Google Cloud` : r.voice.provider === "azure" ? `${r.voice.name ?? r.voice.voice}, Azure` : `${r.voice.name ?? "My voice"}, ElevenLabs` },
+    { label: "Voice", value: r.voice.provider === "kokoro" ? `${free}, free, on this computer` : r.voice.provider === "gemini" ? `${r.voice.name ?? r.voice.voice}, Gemini, free` : r.voice.provider === "googlecloud" ? `${r.voice.name ?? r.voice.voice}, Google Cloud` : `${r.voice.name ?? "My voice"}, ElevenLabs` },
     { label: "Avatar", value: r.avatar.on ? `On${r.avatar.name ? `, ${r.avatar.name}` : ""}` : "Off" },
     { label: "Music", value: !r.music.on ? "Off" : r.music.source === "own" ? "My own files" : `Made by code, ${r.music.mood}` },
     { label: "B-roll", value: r.broll?.on ? "On, free sources first" : "Off" },
+    ...(r.languages ? [{ label: "Languages", value: languagesText(r.languages) }] : []),
     ...(r.freeOnly ? [{ label: "Free only", value: "On, nothing paid" }] : []),
     { label: "Length", value: r.format === "short" ? `Short 9:16, ${r.shortSeconds ?? 60} seconds` : minutes(r.targetLengthMin) },
   ];
 }
+
+import { LANGUAGES } from "../catalog";
+const langName = (c: string) => LANGUAGES.find((l) => l.code === c)?.label ?? c;
+/** "Khmer voice, Khmer captions, Khmer on screen, script in English" */
+export const languagesText = (l: { source: string; voice: string; captions: string; screen: string }) =>
+  l.voice === l.captions && l.captions === l.screen && l.screen === l.source ? `${langName(l.voice)}, everything` : `${langName(l.voice)} voice, ${langName(l.captions)} captions, ${langName(l.screen)} on screen, script in ${langName(l.source)}`;
 
 /** The Short lengths a recipe or a video can take (runner/shorts/index.mjs SHORT_SECONDS). */
 export const SHORT_SECONDS = [15, 30, 45, 60, 90];

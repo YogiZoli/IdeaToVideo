@@ -194,7 +194,7 @@ test("claude: Haiku gets no effort, the default model is Sonnet 5.5, a refusal a
 test("effort reaches the OpenAI-compatible providers in their own field", async () => {
   const f = fakeFetch([answer("x"), answer("x"), answer("x")]);
   await chat({ provider: "gemini", apiKey: KEY, effort: "medium", messages: [], fetchImpl: f, sleep: noSleep });
-  await chat({ provider: "openrouter", apiKey: KEY, effort: "max", messages: [], fetchImpl: f, sleep: noSleep });
+  await chat({ provider: "openrouter", model: "openrouter/auto", apiKey: KEY, effort: "max", messages: [], fetchImpl: f, sleep: noSleep });
   await chat({ provider: "deepseek", apiKey: KEY, effort: "high", messages: [], fetchImpl: f, sleep: noSleep });
   assert.equal(f.calls[0].body.reasoning_effort, "medium");
   assert.deepEqual(f.calls[1].body.reasoning, { effort: "high" });
