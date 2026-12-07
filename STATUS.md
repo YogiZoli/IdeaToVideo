@@ -1,10 +1,29 @@
 # STATUS: IdeaToVideo
 
-Frissítve: 2026-11-19 (a javítási terv mind a 9 pontja, Google Cloud és Azure hang, ingyenes khmer hang, DECISIONS 187-197)
+Frissítve: 2026-12-07 (stratégia: egy csatorna egy cél, a Playlist vezeti a napot, felhős render, forgatókönyv-jóváhagyás kapu; DECISIONS 199 és 200, Phase 11)
 
 End goal: helyben telepíthető asztali app, ami egy YouTube videót végigvisz ötlettől kész MP4-ig, a user saját gépén és kulcsaival, a HyperFrames motorral és a teljes HyperFrames registry katalógussal (234 komponens, DECISIONS 130).
 
 Fázisok (PRD 13): 0 pipeline Node-ra (**kész**) · 1 Tauri váz, onboarding, config és kulcstár, LLM (**kész, PR #2**) · 2 teljes menet a UI-ban (**kész, 2026-10-06, PR a main felé, merge-ölve**) · 3 pilot (**kész, 2026-10-07, PR #5**) · 4 kiadás (README kész; a többi később).
+
+## Now (2026-12-07, stratégia, DECISIONS 200, Phase 11)
+
+- **Kutatás és jelentés:** `reports/IdeaToVideo stratégia és felhő render.md`, jegyzetek a `research_notes/IdeaToVideo stratégia és felhő render/` mappában (kód állapota, felhős render, YouTube AI szabályok, AdSense 90 nap, Instagram vagy YouTube).
+- **Egy csatorna, egy cél:** minden Identity egyetlen célt szolgál (affiliate, ajánlat vagy lead magnet). Az AdSense később jön, ráadásként; a YPP küszöb 2027-02-01-től duplázódik. Az első affiliate kifizetés 2027-01-15-re ütemezve.
+- **A következő lépés mindig látszik:** Keyword Research, Planner, playlist, Today's video vezesse a usert magától (Phase 11, 1. tétel, külön sessionben). Az ad hoc egyedi videó megmarad.
+- **Menü (Zoltán iránya):** Identity a fő menü (Recipe, YouTube Channel, később Instagram Profile); Wizards marad Design, Motion, Scenes; a Home helyett Today. A recept nem kérdez irányt, a RecCutra legfeljebb egy sor mutat.
+- **Night shift:** először csak Shortok, és csak jóváhagyott forgatókönyvvel. A hosszú GoHighLevel videókat Zoltán először kézzel csinálja végig.
+- **Felhős render:** csak a render megy ki, a kulcsok maradnak. Railway nem (folyton futó worker kb. 320 USD/hó). Jelöltek: a HyperFrames hivatalos felhős útjai (HeyGen, Lambda, Cloud Run) és a boat.dev; egy mért próbarender dönt. A Tella nem renderel HyperFrames HTML-t.
+- **ZG C2C állapota:** 2 GoHighLevel playlist, 11 és 11 videó, mind előkészítve (brief, seed, packaging), forgatókönyv, hang és MP4 még nincs. Mappa: `C:/Users/gdp/Documents/IdeaToVideo Projects/ZG C2C/_courses/`.
+- **Instagram:** ugyanaz a 9:16-os mester Shortként és Trial Reelként; az Instagram Profile Builder lead magnet külön repóban készül (github.com/YogiZoli/IG-profile-builder).
+
+## Now (2026-12-01, a recept kész, DECISIONS 199)
+
+- **Free only mindenhol:** a Scenes fül szabály szerint tervez, AI képellenőrzés nincs.
+- **Short 9:16:** az előnézet és a jelenetképek egészben, nem vágva 16:9-re.
+- **Négy nyelv a receptben:** forrás, hang, felirat, képernyő; minden videó ezzel indul. A hang nyelvét a recept mentésekor ellenőrzi; saját írású nyelvnél (khmer, cirill, arab stb.) a forgatókönyv betűit is.
+- **Azure kivéve.** A Gemini ingyen beszél khmerül.
+- **OpenRouter ingyenes modellek:** a nap legjobb ingyenes modellje (DeepSeek, Qwen, Gemma...), foglaltnál a következő ingyenes, soha nem fizetős.
 
 ## Now (2026-11-19, a Gemini hang egy kérésben, DECISIONS 198)
 

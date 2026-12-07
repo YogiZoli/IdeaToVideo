@@ -427,6 +427,20 @@ the voice from an avatar video's sound is not built (Zoltan, 2026-11-19: not now
 
 Phase 10 is done. Next: Zoltan tries a Khmer Short with the Azure voice in the installed app.
 
+## Phase 11: the strategy of 2026-12-07 (DECISIONS 200)
+
+Zoltan's goal: publish every day with full confidence, always knowing the next step, making only strategic
+decisions. One channel, one goal. Items in order; each one is its own session.
+
+| Item | What | Status |
+|---|---|---|
+| 1 | **The next step is always obvious.** Keyword Research, Planner, the created videos and Today's video lead the user by themselves: every page ends with one main next button and says where its result went; a first time guide; the ZG C2C case (22 prepared GoHighLevel videos with no script) must read as "next: write the script of lesson 1". Ad hoc single videos stay. | todo |
+| 2 | **Menu.** Identity is the main menu (Recipe, YouTube Channel, later Instagram Profile); Wizards keeps Design, Motion, Scenes; Home becomes Today (Today's video, latest videos, Night shift); the recipe's Direction choice leaves, one line points to RecCut. | todo |
+| 3 | **Script approved gate.** The Night shift takes only videos whose script Zoltan approved; Shorts first. | todo |
+| 4 | **Cloud render.** One measured test render (HyperFrames' official cloud on HeyGen, and boat.dev), then a render adapter with a swappable provider; the computer can be off after the upload. Not Railway, not Tella. | todo |
+| 5 | **The Identity's goal.** One goal field (affiliate link, offer or lead magnet) used by the CTA, the Publishing Card and the pinned comment. | todo |
+| 6 | **Instagram track.** The Short's Publishing Card gets an Instagram caption and a comment keyword; the same 9:16 master for a Trial Reel. | todo |
+
 ## Later (Zoltan's list, 2026-11-05, nothing of it is built)
 
 In the order he liked them. Each one starts only when he says so.
@@ -439,7 +453,8 @@ In the order he liked them. Each one starts only when he says so.
 
 ## Next step
 
-Phase 10 is done (DECISIONS 187 to 195). Zoltan tries a Khmer Short with Azure in the installed app. Then Phase 9: macOS build, done on a Mac with Claude Code, no CI, for both apps (RecCut with `--config src-tauri/tauri.editor.conf.json`, DECISIONS 184). It cannot be done on this Windows computer. First, Zoltan tries Phase 8 on the installer: a channel on Soft Clay
-Chronicle, one piece of history with research on, up to the render. Phases 3 to 7 too if he has not yet (one topic with research, one set of notes, one real recording, one strange
-question, one what-if story, one explainer with real places, one true story), and his decisions on the table above if he has made them. Still open in that table's spirit: Google's
-terms on showing Search Suggestions (DECISIONS 143), the Z-Image picture size (DECISIONS 146), whether captions on Night Case File should hide forbidden words (DECISIONS 159).
+Phase 11, item 1: the next step is always obvious (Keyword Research, Planner, the created videos, Today's
+video), started in its own session from the prompt of 2026-12-07. Meanwhile Zoltan makes the first
+GoHighLevel long video by hand (ZG C2C, playlist "GoHighLevel Business Automation", lesson 1) to see the
+whole process. Phase 9 (macOS build on a Mac) stays open. The Khmer Short with Azure is gone: Azure was
+removed (DECISIONS 199), Gemini speaks Khmer for free (DECISIONS 197).
