@@ -430,16 +430,18 @@ Phase 10 is done. Next: Zoltan tries a Khmer Short with the Azure voice in the i
 ## Phase 11: the strategy of 2026-12-07 (DECISIONS 200)
 
 Zoltan's goal: publish every day with full confidence, always knowing the next step, making only strategic
-decisions. One channel, one goal. Items in order; each one is its own session.
+decisions. One channel, one goal. Items in order; each one is its own session. Order changed the same day (DECISIONS 201):
+daily use first, new builds later.
 
 | Item | What | Status |
 |---|---|---|
-| 1 | **The next step is always obvious.** Keyword Research, Planner, the created videos and Today's video lead the user by themselves: every page ends with one main next button and says where its result went; a first time guide; the ZG C2C case (22 prepared GoHighLevel videos with no script) must read as "next: write the script of lesson 1". Ad hoc single videos stay. | todo |
-| 2 | **Menu.** Identity is the main menu (Recipe, YouTube Channel, later Instagram Profile); Wizards keeps Design, Motion, Scenes; Home becomes Today (Today's video, latest videos, Night shift); the recipe's Direction choice leaves, one line points to RecCut. | todo |
-| 3 | **Script approved gate.** The Night shift takes only videos whose script Zoltan approved; Shorts first. | todo |
-| 4 | **Cloud render.** One measured test render (HyperFrames' official cloud on HeyGen, and boat.dev), then a render adapter with a swappable provider; the computer can be off after the upload. Not Railway, not Tella. | todo |
-| 5 | **The Identity's goal.** One goal field (affiliate link, offer or lead magnet) used by the CTA, the Publishing Card and the pinned comment. | todo |
-| 6 | **Instagram track.** The Short's Publishing Card gets an Instagram caption and a comment keyword; the same 9:16 master for a Trial Reel. | todo |
+| 1 | **Menu.** Identity is the main menu (Recipe, YouTube Channel, Voice and avatar, Footage, Manage Identity); Wizards keeps Design, Motion, Scenes; Home becomes Today (Today's video, latest videos, the Night shift card as it is); the recipe's Direction choice leaves, one line points to RecCut. Prompt: `reports/prompts/ITV-menu-prompt.md`. | todo |
+| 2 | **The next step is always obvious, above all Keyword Research to Playlist.** Keyword Research, Planner, the created videos and Today's video lead the user by themselves: every page ends with one main next button and says where its result went; a first time guide; the ZG C2C case (22 prepared GoHighLevel videos with no script) must read as "next: write the script of lesson 1". Ad hoc single videos stay. Prompt: `reports/prompts/ITV-next-step-prompt.md`. | todo |
+| | **Pause: daily production runs by hand** on items 1 and 2 before anything below starts (DECISIONS 201). | |
+| 3 | **Night shift with the script approved gate.** The Night shift takes only videos whose script Zoltan approved; Shorts first. | later |
+| 4 | **Cloud render.** One measured test render (HyperFrames' official cloud on HeyGen, and boat.dev), then a render adapter with a swappable provider; the computer can be off after the upload. Not Railway, not Tella. Not urgent. | later |
+| 5 | **The Identity's goal.** One goal field (affiliate link, offer or lead magnet) used by the CTA, the Publishing Card and the pinned comment. | later |
+| 6 | **Instagram track.** The Short's Publishing Card gets an Instagram caption and a comment keyword; the same 9:16 master for a Trial Reel. With the other new builds (Instagram Profile Builder v2, lead magnets, more music moods). | later |
 
 ## Later (Zoltan's list, 2026-11-05, nothing of it is built)
 
@@ -453,8 +455,8 @@ In the order he liked them. Each one starts only when he says so.
 
 ## Next step
 
-Phase 11, item 1: the next step is always obvious (Keyword Research, Planner, the created videos, Today's
-video), started in its own session from the prompt of 2026-12-07. Meanwhile Zoltan makes the first
-GoHighLevel long video by hand (ZG C2C, playlist "GoHighLevel Business Automation", lesson 1) to see the
-whole process. Phase 9 (macOS build on a Mac) stays open. The Khmer Short with Azure is gone: Azure was
-removed (DECISIONS 199), Gemini speaks Khmer for free (DECISIONS 197).
+Phase 11, item 1: the new menu (`reports/prompts/ITV-menu-prompt.md`), then item 2: Keyword Research to Playlist,
+the next step always obvious (`reports/prompts/ITV-next-step-prompt.md`), each in its own session, merged into
+`main`, no PR. Then Zoltan uses the app every day by hand. Nothing new is built until that runs: the Night shift,
+cloud render (boat.dev or HeyGen), the Instagram features, lead magnets, the IG Profile Builder v2 and the music
+moods wait (DECISIONS 201; their prompts are ready in `reports/prompts/`). Phase 9 (macOS build on a Mac) stays open.

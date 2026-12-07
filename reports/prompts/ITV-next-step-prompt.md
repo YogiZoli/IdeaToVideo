@@ -1,9 +1,9 @@
-Do Phase 11, item 1 of IdeaToVideo: "the next step is always obvious". Work autonomously from start to finish. Do not ask me for approval along the way. Stop and ask only if something you need is not reachable, or a choice would break one of the repo's rules. For everything else, choose the sensible default, log it in DECISIONS.md, and keep going.
+Do Phase 11, item 2 of IdeaToVideo: "the next step is always obvious", above all Keyword Research to Playlist. Run this only after item 1 (the new menu) is merged into `main`. Work autonomously from start to finish. Do not ask me for approval along the way. Stop and ask only if something you need is not reachable, or a choice would break one of the repo's rules. For everything else, choose the sensible default, log it in DECISIONS.md, and keep going.
 
 ## Read first
 
 1. `C:/Users/gdp/projects/IdeaToVideo/CLAUDE.md` and `C:/Users/gdp/CLAUDE.md` (rules: no emoji, no dash used as punctuation, never open a PR, never trigger GitHub Actions, PowerShell 5.1 commands, full paths with forward slashes).
-2. `STATUS.md`, then `docs/BUILD_PLAN.md` (Phase 11 and "Next step"), then in `DECISIONS.md` only these numbers (use Grep, the file is 200 KB): 200 (today's strategy), 121, 127, 128, 173, 174, 175, 176, 182, 183.
+2. `STATUS.md`, then `docs/BUILD_PLAN.md` (Phase 11 and "Next step"), then in `DECISIONS.md` only these numbers (use Grep, the file is 200 KB): 200 (the strategy), 201 (the order), the entries item 1 added (the new menu), 121, 127, 128, 173, 174, 175, 176, 182, 183.
 3. The report section on the Playlist: `reports/IdeaToVideo stratégia és felhő render.md`, chapter "0." (the part "A Playlist tízéveseknek") and the chapter "Javasolt menüszerkezet".
 
 ## The problem, in my words
@@ -21,7 +21,7 @@ The chain Keyword Research, Playlist Planner, created videos, Today's video, Nig
 5. **A playlist overview.** For each playlist of the Identity: lessons in order with their state in words (prepared, script written, script approved, rendered, uploaded) and the next lesson marked. Put it where it fits best (the ONE Video page lists courses already, see `Projects.svelte`). Reuse what `night.mjs` and `tabs.ts` already compute.
 6. **A "script approved" state** that the overview and Today's video show. Only the state and the button on the Script tab now; the Night shift gate that uses it is Phase 11 item 3, do not build that gate here, but keep the field ready for it (`project.json`, one clear name, log it).
 
-Do not do the menu restructure (Phase 11 item 2) in this session, and do not move pages between menus, but do not make it harder either.
+The menu was rebuilt in item 1: build on it, use its page table in `pages.ts` for every next button, and do not move pages between menus again. Do not build anything new for the Night shift (it comes later), only keep it working.
 
 ## Rules while building
 
@@ -34,5 +34,5 @@ Do not do the menu restructure (Phase 11 item 2) in this session, and do not mov
 ## Finish
 
 - Work on a branch `next-step-obvious`, commit with clear messages, then merge it into `main`, push `main`, delete the branch. Do NOT open a pull request: `build.yml` runs on `pull_request` and costs Actions billing.
-- Update `STATUS.md` (a new "Now" section in Hungarian, like the others), `DECISIONS.md` (the next free numbers), `docs/BUILD_PLAN.md` (Phase 11 item 1 done, "Next step" at the bottom).
+- Update `STATUS.md` (a new "Now" section in Hungarian, like the others), `DECISIONS.md` (the next free numbers), `docs/BUILD_PLAN.md` (Phase 11 item 2 done, "Next step" at the bottom).
 - Tell me in Hungarian, in plain words: what changed on screen, how I try it on my ZG C2C GoHighLevel playlists, and the "Fájlok" block from my CLAUDE.md (installer path, repo folder, the open command).

@@ -1,10 +1,16 @@
 # STATUS: IdeaToVideo
 
-Frissítve: 2026-12-07 (stratégia: egy csatorna egy cél, a Playlist vezeti a napot, felhős render, forgatókönyv-jóváhagyás kapu; DECISIONS 199 és 200, Phase 11)
+Frissítve: 2026-12-07 (sorrend: előbb a napi használat, DECISIONS 201; stratégia: egy csatorna egy cél, a Playlist vezeti a napot, felhős render, forgatókönyv-jóváhagyás kapu; DECISIONS 199 és 200, Phase 11)
 
 End goal: helyben telepíthető asztali app, ami egy YouTube videót végigvisz ötlettől kész MP4-ig, a user saját gépén és kulcsaival, a HyperFrames motorral és a teljes HyperFrames registry katalógussal (234 komponens, DECISIONS 130).
 
 Fázisok (PRD 13): 0 pipeline Node-ra (**kész**) · 1 Tauri váz, onboarding, config és kulcstár, LLM (**kész, PR #2**) · 2 teljes menet a UI-ban (**kész, 2026-10-06, PR a main felé, merge-ölve**) · 3 pilot (**kész, 2026-10-07, PR #5**) · 4 kiadás (README kész; a többi később).
+
+## Now (2026-12-07, a sorrend, DECISIONS 201)
+
+- **Előbb a mindennapi használat, utána új építés.** Sorrend: 1. a menü, Identity és Wizards (Phase 11, 1. tétel, prompt: `reports/prompts/ITV-menu-prompt.md`); 2. Keyword Research to Playlist, a következő lépés mindig látszik (2. tétel, prompt: `reports/prompts/ITV-next-step-prompt.md`). Utána Zoltán minden nap kézzel gyárt.
+- **Később:** Night shift a jóváhagyási kapuval, felhős render (boat.dev vagy HeyGen, nem sürgős), az Identity célja, Instagram funkciók, lead magnetek, IG Profile Builder v2, több zenei hangulat. A promptok készen várnak a `reports/prompts/` mappában.
+- **Minden session vége:** merge a main-be, push, PR nélkül.
 
 ## Now (2026-12-07, stratégia, DECISIONS 200, Phase 11)
 
