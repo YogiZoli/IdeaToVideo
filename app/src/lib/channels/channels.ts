@@ -105,7 +105,9 @@ export function pictureWords(fact: string, max = 5): string {
 }
 
 /** The locked recipe in the plain lines the start screen shows. */
-export function recipeLines(r: Recipe, presets: PresetCard[], freeVoices: FreeVoice[] = []): { label: string; value: string }[] {
+/** `langName` turns a language code into its name (the window passes the catalog's); it is a parameter so this file
+ *  keeps no value import and the Node tests can load it. */
+export function recipeLines(r: Recipe, presets: PresetCard[], freeVoices: FreeVoice[] = [], langName: (code: string) => string = (c) => c): { label: string; value: string }[] {
   const preset = presets.find((p) => p.id === r.preset)?.label ?? r.preset;
   const free = freeVoices.find((v) => v.id === r.voice.voice)?.name ?? r.voice.voice;
   if (r.engine === "recorded") {
@@ -127,16 +129,14 @@ export function recipeLines(r: Recipe, presets: PresetCard[], freeVoices: FreeVo
     { label: "Avatar", value: r.avatar.on ? `On${r.avatar.name ? `, ${r.avatar.name}` : ""}` : "Off" },
     { label: "Music", value: !r.music.on ? "Off" : r.music.source === "own" ? "My own files" : `Made by code, ${r.music.mood}` },
     { label: "B-roll", value: r.broll?.on ? "On, free sources first" : "Off" },
-    ...(r.languages ? [{ label: "Languages", value: languagesText(r.languages) }] : []),
+    ...(r.languages ? [{ label: "Languages", value: languagesText(r.languages, langName) }] : []),
     ...(r.freeOnly ? [{ label: "Free only", value: "On, nothing paid" }] : []),
     { label: "Length", value: r.format === "short" ? `Short 9:16, ${r.shortSeconds ?? 60} seconds` : minutes(r.targetLengthMin) },
   ];
 }
 
-import { LANGUAGES } from "../catalog";
-const langName = (c: string) => LANGUAGES.find((l) => l.code === c)?.label ?? c;
 /** "Khmer voice, Khmer captions, Khmer on screen, script in English" */
-export const languagesText = (l: { source: string; voice: string; captions: string; screen: string }) =>
+export const languagesText = (l: { source: string; voice: string; captions: string; screen: string }, langName: (code: string) => string = (c) => c) =>
   l.voice === l.captions && l.captions === l.screen && l.screen === l.source ? `${langName(l.voice)}, everything` : `${langName(l.voice)} voice, ${langName(l.captions)} captions, ${langName(l.screen)} on screen, script in ${langName(l.source)}`;
 
 /** The Short lengths a recipe or a video can take (runner/shorts/index.mjs SHORT_SECONDS). */
