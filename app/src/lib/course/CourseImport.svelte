@@ -13,13 +13,20 @@
   import ErrorBox from "../ErrorBox.svelte";
   import type { Course, CoursePreview, CourseResult } from "./course";
   import { playlistLink, videos } from "./course";
+  import type { TabId } from "../tabs";
+  import { playlistGuide } from "../api";
+  import { playlistsNext, type Guide } from "../nextStep";
+  import NextCard from "../planner/NextCard.svelte";
 
-  let { app, off = false }: { app: AppState; off?: boolean } = $props();
+  // `openVideoAt`: after Create, one next button opens the lesson to go on with on its step (DECISIONS 203)
+  let { app, off = false, openVideoAt = null }: { app: AppState; off?: boolean; openVideoAt?: ((dir: string, tab: TabId) => void) | null } = $props();
+  let guide = $state<Guide | null>(null);
 
   let pasted = $state("");
   let source = $state<{ file: string } | { text: string } | null>(null);
   let preview = $state<CoursePreview | null>(null);
   let result = $state<CourseResult | null>(null);
+  const next = $derived(result && guide ? playlistsNext(guide, !!app.keys["heygen"], result.course.slug) : null);
   let error = $state("");
   let busy = $state(false);
   let exported = $state("");
@@ -69,6 +76,7 @@
       pasted = "";
       await loadCourses();
       slug = result.course.slug;
+      if (openVideoAt) guide = await playlistGuide(app.projectsDir).catch(() => null);
     } catch (e) {
       error = errorText(e);
     } finally {
@@ -150,6 +158,7 @@
     {#each result.gone as g (g.id)}<p class="warn">"{g.title}" ({g.id}) is no longer in the course file. Its ONE Video was left alone.</p>{/each}
     <p class="meta">The file is kept with the course, unchanged. <button type="button" class="link" onclick={() => revealItemInDir(result!.file)}>Show in folder</button></p>
   </div>
+  {#if next && openVideoAt}<NextCard text={next.text} button={next.button} go={() => next && next.dir && openVideoAt?.(next.dir, next.step.tab)} />{/if}
 {/if}
 
 <style>

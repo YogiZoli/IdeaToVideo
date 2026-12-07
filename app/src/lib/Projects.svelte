@@ -4,7 +4,8 @@
   // anything is created). A ONE Video goes in the Identity's own folder.
   // A course (DECISIONS 121) is only a filter on this list: its lessons in
   // playlist order, each with its ONE Video's status. The work is still on
-  // one video at a time.
+  // one video at a time. The playlist overview on top (DECISIONS 203): each playlist's lessons in
+  // order with their state in words and the next lesson marked, with one button to its step.
   import { ofThisApp } from "./split";
   import { untrack } from "svelte";
   import type { AppState, ProjectSummary } from "./api";
@@ -18,9 +19,19 @@
   import { setScreen } from "./logger";
   import ErrorBox from "./ErrorBox.svelte";
   import EngineBanner from "./EngineBanner.svelte";
+  import { playlistGuide } from "./api";
+  import type { TabId } from "./tabs";
+  import { lessonsOf, pickNext, playlistLine, stageOf, stepButton, stepSentence, type BoardPlaylist } from "./nextStep";
 
+  let { app, openProject, openVideoAt = (d) => openProject(d), startNew = false }: { app: AppState; openProject: (dir: string) => void; openVideoAt?: (dir: string, tab: TabId) => void; startNew?: boolean } = $props();
 
-  let { app, openProject, startNew = false }: { app: AppState; openProject: (dir: string) => void; startNew?: boolean } = $props();
+  // the playlists with every lesson's state (playlist-guide), and per playlist the lesson to go on with
+  let board = $state<BoardPlaylist[]>([]);
+  const heygen = $derived(!!app.keys["heygen"]);
+  const nextOf = (pl: BoardPlaylist) => pickNext(lessonsOf([pl]), heygen);
+  const boardOf = (slug: string) => board.find((b) => b.slug === slug) ?? null;
+  // the lesson Today's video names: only its playlist gets the main button
+  const first = $derived(pickNext(lessonsOf(board), heygen));
 
   let projects = $state<ProjectSummary[]>([]);
   let loading = $state(true);
@@ -76,6 +87,7 @@
     try {
       projects = (await runner<{ projects: ProjectSummary[] }>("list-projects", { projectsDir: app.projectsDir })).projects.filter(ofThisApp);
       courses = (await runner<{ courses: Course[] }>("course-list", { projectsDir: app.projectsDir })).courses;
+      board = (await playlistGuide(app.projectsDir).catch(() => null))?.playlists ?? [];
       if (!courses.some((c) => c.slug === courseSlug)) courseSlug = "";
     } catch (e) {
       error = errorText(e);
@@ -222,6 +234,24 @@
       <p class="hint">They are saved in {app.projectsDir}</p>
     </section>
   {:else}
+    {#if board.length && !course}
+      <section class="card playlists" aria-label="Your playlists">
+        <h2>Your playlists</h2>
+        {#each board as pl (pl.slug)}
+          {@const n = nextOf(pl)}
+          <div class="pl">
+            <div class="pltext">
+              <b>{pl.title}</b>
+              <span class="hint plain">{playlistLine(pl)}. {#if n}Next: lesson {n.video.series?.playlistPosition}, {stepSentence(n.step, null)}.{:else}Every lesson is done.{/if}</span>
+            </div>
+            <span class="actions-top">
+              <button type="button" onclick={() => (courseSlug = pl.slug)}>Show the lessons</button>
+              {#if n}<button type="button" class:primary={first?.video.series?.courseSlug === pl.slug} onclick={() => openVideoAt(n.video.dir, n.step.tab)}>{stepButton(n.step, n.video.series)}</button>{/if}
+            </span>
+          </div>
+        {/each}
+      </section>
+    {/if}
     {#if courses.length}
       <div class="filter">
         <label for="course">Course or playlist</label>
@@ -243,13 +273,17 @@
       </span>
       {#if exported}<p class="good">Exported, unchanged. <button type="button" class="link" onclick={() => revealItemInDir(exported)}>Show in folder</button></p>{/if}
     </section>
+    {@const b = boardOf(course.slug)}
+    {@const n = b ? nextOf(b) : null}
     <ul class="list">
       {#each course.lessons as l (l.id)}
+        {@const v = b?.videos.find((x) => x.id === l.id)}
+        {@const isNext = !!n && n.video.dir === l.dir}
         <li>
-          <button type="button" class="item lesson" disabled={!l.dir} title={l.dir ? "" : "This lesson has no ONE Video. Import the course again on Settings, Import & Export to make it."} onclick={() => l.dir && openProject(l.dir)}>
+          <button type="button" class="item lesson" class:next={isNext} disabled={!l.dir} title={l.dir ? "" : "This lesson has no ONE Video. Import the course again on Settings, Import & Export to make it."} onclick={() => l.dir && (isNext && n ? openVideoAt(l.dir, n.step.tab) : openProject(l.dir))}>
             <span class="pos">Lesson {l.position} of {course.lessons.length}</span>
-            <span class="title">{l.videoTitle ?? l.title}</span>
-            <span class="status">{l.status ?? "Not created"}</span>
+            <span class="title">{l.videoTitle ?? l.title}{#if isNext && n}<span class="tag nexttag">Next: {stepSentence(n.step, null)}</span>{/if}</span>
+            <span class="status">{v ? stageOf(v) : (l.status ?? "Not created")}</span>
           </button>
         </li>
       {/each}
@@ -297,5 +331,12 @@
   .pos { color: var(--muted-foreground); font-size: 14px; }
   .tag { display: block; font-weight: 400; font-size: 12px; color: var(--muted-foreground); }
   .link { border: none; background: none; padding: 0; color: var(--primary); text-decoration: underline; cursor: pointer; font-size: inherit; font-family: inherit; min-height: 0; }
+  .playlists { display: grid; gap: 10px; }
+  .playlists h2 { margin: 0; }
+  .pl { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding-top: 10px; border-top: 1px solid var(--border); }
+  .pltext { display: grid; gap: 2px; min-width: 0; }
+  .pl .actions-top button { white-space: nowrap; }
+  .lesson.next { border: 2px solid var(--primary); }
+  .nexttag { color: var(--primary); font-weight: 600; }
   .restore { display: grid; grid-template-columns: 1fr 160px auto; gap: 12px; align-items: center; padding: 6px 0; }
 </style>

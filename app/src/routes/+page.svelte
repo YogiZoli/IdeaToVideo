@@ -200,10 +200,11 @@
   }
   // a video opened from outside its tabs, on one step (Publishing, Thumbnail)
   let openTab = $state<TabId | null>(null);
+  // From Today (its next step, DECISIONS 203) the video opens over Today, so Back comes back to it.
   async function openVideoAt(d: string, tab: TabId) {
     await refreshKeys();
     openTab = tab;
-    view = "projects";
+    if (view !== "home") view = "projects";
     projectDir = d;
   }
   // Your video's "Make the thumbnail": Publishing, Thumbnail, on this video
@@ -334,7 +335,7 @@
         {:else}
           <!-- Today (DECISIONS 202): today's video, the latest videos, the Night shift, then a
                single video now and the week batch. The recipe is on Identity, Recipe. -->
-          <TodayVideo {app} {openProject} videos={() => show("projects")} {goto} />
+          <TodayVideo {app} {openProject} {openVideoAt} videos={() => show("projects")} {goto} />
           <Home {app} {openProject} videos={() => show("projects")} />
           <div id="sec-night"><NightShift {app} {openProject} /></div>
           <ChannelStudio {app} saved={take} {openProject} {goto} part="today" />
@@ -343,7 +344,7 @@
       {/key}
     {:else}
       {#key app.identity.id}
-        <Projects {app} {openProject} {startNew} />
+        <Projects {app} {openProject} {openVideoAt} {startNew} />
       {/key}
     {/if}
     {#snippet failed(error, reset)}

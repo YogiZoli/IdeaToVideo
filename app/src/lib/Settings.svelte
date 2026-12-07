@@ -46,6 +46,7 @@
   import PlaylistPlanner from "./planner/PlaylistPlanner.svelte";
   import CourseImport from "./course/CourseImport.svelte";
   import KeywordResearch from "./planner/KeywordResearch.svelte";
+  import CoursesGuide from "./planner/CoursesGuide.svelte";
   import ThumbnailPage from "./publishing/ThumbnailPage.svelte";
   import PublishingCards from "./publishing/PublishingCards.svelte";
   import WizardMap from "./wizard/WizardMap.svelte";
@@ -394,9 +395,10 @@
     {:else if pageId === "thumbnail"}
       <ThumbnailPage {app} video={thumbnailVideo} {openVideoAt} goto={(id) => openPage(id)} />
     {:else if pageId === "courses"}
+      <CoursesGuide {app} goto={(id) => openPage(id)} />
       <section class="card">
         <p class="hint">A whole course or playlist as one file: from the Minicourse page, or from the Playlist Planner. It becomes one prepared video per entry.</p>
-        <CourseImport {app} off={busy} />
+        <CourseImport {app} off={busy} {openVideoAt} />
       </section>
     {:else if pageId === "transfer"}
       <TransferPage {app} {busy} saved={(s, text) => after(s, text)} {importCard} exportCardFile={exportCard} goto={(id) => openPage(id)} />
@@ -458,7 +460,7 @@
     {:else if pageId === "footage"}
       <FootagePage {app} {sub} goto={(id) => openPage(id)} />
     {:else if pageId === "planner"}
-      <PlaylistPlanner {app} goto={(id) => openPage(id)} />
+      <PlaylistPlanner {app} goto={(id) => openPage(id)} {openVideoAt} />
     {:else if pageId === "research"}
       <KeywordResearch {app} goto={(id) => openPage(id)} />
     {:else if pageId === "channel"}

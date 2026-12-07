@@ -4,7 +4,9 @@
   // (kept in the Identity's folder), the AI's plan as a table the user edits and approves,
   // then the outline, and the Course Content Structure goes straight into the course
   // import ("Create N videos"). Every AI step asks first and says what it uses.
-  // The file is the contract (runner/planner/index.mjs).
+  // The file is the contract (runner/planner/index.mjs). Phase 11 item 2 (DECISIONS 203): the "where
+  // am I" line on top, and the page ends with one next button: once videos exist, the lesson to go on
+  // with, opened on its step (after "Create": lesson 1 on its Script tab).
   import { onMount } from "svelte";
   import { ask } from "@tauri-apps/plugin-dialog";
   import type { AppState } from "../api";
@@ -15,8 +17,18 @@
   import type { CoursePreview, CourseResult } from "../course/course";
   import { videos } from "../course/course";
   import type { TrafficCard } from "./planner";
+  import type { TabId } from "../tabs";
+  import { playlistGuide } from "../api";
+  import { playlistsNext, type Guide } from "../nextStep";
+  import PlaylistGuide from "./PlaylistGuide.svelte";
+  import NextCard from "./NextCard.svelte";
 
-  let { app, goto }: { app: AppState; goto: (id: "channel" | "connections") => void } = $props();
+  let { app, goto, openVideoAt = () => {} }: { app: AppState; goto: (id: string) => void; openVideoAt?: (dir: string, tab: TabId) => void } = $props();
+
+  // the saved keyword research and the playlists made so far, for the guide and the next button
+  let guide = $state<Guide | null>(null);
+  const loadGuide = async () => (guide = await playlistGuide(app.projectsDir).catch(() => null));
+  const hasPlaylists = $derived(!!guide?.playlists.length);
 
   type Kw = { keyword: string; volume: number | null; competition: number | null; score: number | null; seed?: string };
   type Row = { position: number; title: string; keyword: string; volume: number | null; competition: number | null };
@@ -56,7 +68,10 @@
       error = errorText(e);
     }
   }
-  onMount(start);
+  onMount(() => {
+    start();
+    loadGuide();
+  });
 
   async function doPlan() {
     // what was typed above counts
@@ -130,12 +145,18 @@
       result = await runner<CourseResult>("course-import", { projectsDir: app.projectsDir, text, identity: app.identity?.id, language });
       log("planner_import", { created: result.created, updated: result.updated });
       preview = null;
+      rows = null;
+      await loadGuide();
     } catch (e) {
       error = errorText(e);
     } finally {
       busy = "";
     }
   }
+
+  const heygen = $derived(!!app.keys["heygen"]);
+  // what the page ends with: the playlist just made, else every playlist of this Identity
+  const next = $derived(rows || preview ? null : playlistsNext(guide, heygen, result?.course.slug ?? ""));
 
   async function copyFile() {
     try {
@@ -145,6 +166,8 @@
     }
   }
 </script>
+
+<PlaylistGuide {guide} page="planner" {goto} />
 
 <section class="card">
   <p class="lead">A plan for a whole playlist, not for one video: which videos to make, in what order, each on a keyword people really search for. The result is one prepared video per row on ONE Video, with nothing started yet.</p>
@@ -161,7 +184,8 @@
   </div>
   {#if !keywords}<p class="hint">The plan is built from real keyword data: run Keyword Research first.</p>{/if}
   {#if keywords && !hasAi}<p class="hint">Add your AI key first: <button type="button" class="link" onclick={() => goto("connections")}>Settings, Connections</button>.</p>{/if}
-  <div class="acts"><button type="button" class:primary={!rows} disabled={!!busy || !hasAi || !keywords} onclick={doPlan}>{rows ? "Plan again" : keywords ? `Plan the playlist from ${keywords.length} keywords` : "Plan the playlist"}</button></div>
+  <div class="acts"><button type="button" class:primary={!!keywords && !rows && !hasPlaylists && !result} disabled={!!busy || !hasAi || !keywords} onclick={doPlan}>{rows ? "Plan again" : keywords ? `Plan ${hasPlaylists ? "another" : "the"} playlist from ${keywords.length} keywords` : "Plan the playlist"}</button></div>
+  {#if !keywords}<div class="acts"><button type="button" class:primary={!hasPlaylists} onclick={() => goto("research")}>Go to Keyword Research</button></div>{/if}
 </section>
 
 {#if keywords && rows}
@@ -215,7 +239,10 @@
   </section>
 {/if}
 
-{#if result}<p class="good">{result.created} created, {result.updated} updated. They are on ONE Video, Course or playlist filter.</p>{/if}
+{#if result}<p class="good">{result.created} created, {result.updated} updated, in playlist {result.course.title}.</p>{/if}
+{#if next && !busy}
+  <NextCard text={next.text} button={next.button} go={() => next && next.dir && openVideoAt(next.dir, next.step.tab)} />
+{/if}
 {#if busy}<p class="hint">{busy}</p>{/if}
 {#if error}<ErrorBox message={error} context={{ step: "playlist-planner", provider: llm.provider, model: llm.model }} />{/if}
 

@@ -110,6 +110,7 @@ function room() {
 // An Identity made in this session has no recipe and no video yet (DECISIONS 202: Today leads it to
 // Identity, Recipe). Its recipe counts as set once Lock is pressed.
 const freshIds = new Set();
+const recipeSet = new Set(); // a fresh Identity whose recipe is saved: still no videos, so Today says "Nothing planned"
 function addIdentity(i) {
   room();
   let id = slug(i.name), n = 2;
@@ -178,6 +179,15 @@ const ZG = [
   { slug: "ghl-basics", title: "GoHighLevel basics", lessons: Array.from({ length: 11 }, (_, i) => `GoHighLevel basics, lesson ${i + 1}`) },
   { slug: "ghl-automations", title: "GoHighLevel automations", lessons: Array.from({ length: 11 }, (_, i) => `GoHighLevel automations, lesson ${i + 1}`) },
 ];
+// ?zg=1: the shared test project is lesson 1 of the first playlist, prepared, no script yet (the
+// lessons share it, so a step made on lesson 1 shows on Today and the overview). 120 keywords saved.
+const ZG_SERIES = (k, i) => ({ courseSlug: ZG[k].slug, courseTitle: ZG[k].title, lessonId: `l${i + 1}`, playlistPosition: i + 1, playlistCount: 11 });
+if (q.get("zg")) {
+  Object.assign(project, { title: ZG[0].lessons[0], status: "Idea", series: ZG_SERIES(0, 0), gates: Object.fromEntries(ORDER.map((g) => [g, { state: "todo" }])) });
+  window.__research = { seeds: ["gohighlevel tutorial", "gohighlevel for beginners"], at: "2026-11-07T10:00:00Z", keywords: Array.from({ length: 120 }, (_, i) => ({ keyword: `gohighlevel kw ${i + 1}`, volume: 9000 - i * 60, competition: 20 + (i % 50), score: 80 - (i % 40) })), failed: [], creditsUsed: 100 };
+}
+const zgState = (k, i) => (k === 0 && i === 0 ? { gates: project.gates, scriptApproved: project.scriptApproved ?? null, render: video ? { state: "done" } : null, upload: null } : { gates: {}, scriptApproved: null, render: null, upload: null });
+const zgBoard = (projectsDir) => ZG.map((pl, k) => ({ slug: pl.slug, title: pl.title, playlist: null, total: 11, done: 0, uploaded: 0, next: "l1", videos: pl.lessons.map((t, i) => { const st = zgState(k, i); return { id: `l${i + 1}`, position: i + 1, title: t, dir: `${projectsDir}/zg${k}-${i}`, gates: st.gates, rendered: !!st.render, done: false, sentAt: null, upload: null, scriptApproved: st.scriptApproved, createdAt: `2026-11-07T1${k}:00:00Z` }; }) }));
 const SERIES = { courseSlug: "test-sourdough-in-a-weekend", courseTitle: "TEST Sourdough in a Weekend", lessonId: "m1-l2", playlistPosition: 2, playlistCount: 4, playlistId: "PLxxxxxxxxxxxxxxxx", playlistUrl: PLAYLIST };
 if (courseHere) project.series = SERIES;
 const coursePreview = async () => { const p = await (await fetch("/course-preview.json")).json(); return { ...p, lessons: p.lessons.map((l) => ({ ...l, exists: courseHere })), newCount: courseHere ? 0 : p.lessons.length, existingCount: courseHere ? p.lessons.length : 0 }; };
@@ -321,10 +331,10 @@ window.__TAURI_INTERNALS__ = {
         ] };
         if (args.command === "error-details") return { file: "C:/Users/me/AppData/Local/app.ideatovideo.desktop/logs/errors.log", entry: { at: "2026-11-03T20:00:00Z", command: "render-video", message: "A sentence.", raw: "ENOSPC: no space left", stack: "Error: ENOSPC" } };
         if (args.command === "project-note" || args.command === "script-offline" || args.command === "research-offline") return {};
-        if (args.command === "load-project") return { project: q.get("notes") ? { ...project, notes: [{ kind: "voice", text: "The free voice on this computer read the narration, because ElevenLabs did not work: ElevenLabs rejected the API key." }, { kind: "avatar", text: "This video has no avatar: no HeyGen key is set." }] } : project, brief: null, scriptMarkdown: ORDER.indexOf("script") < stage || project.gates.script.state !== "todo" ? "## Opening\nYou want to start a channel.\n\n## Main part\nAsk one question.\n" : null, latestVideo: video, stills: stillsList(), voiceInfo: project.gates.voice.state !== "todo" ? { seconds: 128, voLufs: -16, finalLufs: -14, musicGainDb: -18, music: "music.mp3", words: 318 } : null, calls: null };
-        if (args.command === "approve-gate") { setState(args.request.gate, "approved", project.gates[args.request.gate]?.mode); return { gate: project.gates[args.request.gate] }; }
+        if (args.command === "load-project") return { project: q.get("notes") ? { ...project, notes: [{ kind: "voice", text: "The free voice on this computer read the narration, because ElevenLabs did not work: ElevenLabs rejected the API key." }, { kind: "avatar", text: "This video has no avatar: no HeyGen key is set." }] } : project, brief: null, scriptMarkdown: (!q.get("zg") && ORDER.indexOf("script") < stage) || project.gates.script.state !== "todo" ? "## Opening\nYou want to start a channel.\n\n## Main part\nAsk one question.\n" : null, latestVideo: video, stills: stillsList(), voiceInfo: project.gates.voice.state !== "todo" ? { seconds: 128, voLufs: -16, finalLufs: -14, musicGainDb: -18, music: "music.mp3", words: 318 } : null, calls: null };
+        if (args.command === "approve-gate") { setState(args.request.gate, "approved", project.gates[args.request.gate]?.mode); if (args.request.gate === "script" && args.request.byYou) project.scriptApproved = { at: new Date().toISOString() }; return { gate: project.gates[args.request.gate], scriptApproved: project.scriptApproved ?? null }; }
         if (args.command === "skip-gate") { setState("avatar", "skipped"); return { gate: project.gates.avatar }; }
-        if (args.command === "write-script" || args.command === "save-script") { setState("script", "pending", args.command === "save-script" ? "custom" : "recommended"); return { words: 318 }; }
+        if (args.command === "write-script" || args.command === "save-script") { delete project.scriptApproved; setState("script", "pending", args.command === "save-script" ? "custom" : "recommended"); return { words: 318 }; }
         if (args.command === "make-voice") { setState("voice", "pending"); return { info: { seconds: 128, voLufs: -16, finalLufs: -14, musicGainDb: null, music: null, words: 318 } }; }
         if (args.command === "make-scenes" && q.get("aifail")) { setState("scenes", "failed"); throw "Gemini is overloaded or having problems right now (HTTP 503). Try again in a few minutes, or pick another model in Settings."; }
         if (args.command === "make-template-scenes" || args.command === "simple-template-scenes") setState("scenes", "pending", "recommended");
@@ -334,11 +344,20 @@ window.__TAURI_INTERNALS__ = {
         if (args.command === "build-video") { project.gates.review = { state: "pending" }; }
         if (args.command === "render-video") { video = { file: "/preview/motion.mp4", seconds: 128, renderSeconds: 417, chapters: "0:00 Intro", srt: "x.srt", publishFile: "x.publish.json", comments: "GUIDE", youtube: null }; return video; }
         // ?zg=1: the ZG C2C case, two GoHighLevel playlists of 11 prepared videos, no script yet
-        if (args.command === "list-projects" && q.get("zg") && !freshIds.has(active()?.id)) return { projects: ZG.flatMap((pl, k) => pl.lessons.map((t, i) => ({ id: `zg${k}-${i}`, title: t, status: "Idea", dir: `${args.request.projectsDir}/zg${k}-${i}`, createdAt: "2026-11-07", gates: {}, series: { courseSlug: pl.slug, courseTitle: pl.title, lessonId: `l${i + 1}`, playlistPosition: i + 1, playlistCount: 11 } }))) };
+        if (args.command === "list-projects" && q.get("zg") && !freshIds.has(active()?.id)) return { projects: ZG.flatMap((pl, k) => pl.lessons.map((t, i) => ({ id: `zg${k}-${i}`, title: t, status: "Idea", dir: `${args.request.projectsDir}/zg${k}-${i}`, createdAt: `2026-11-07T1${k}:00:00Z`, ...zgState(k, i), series: ZG_SERIES(k, i) }))) };
+        // the Script tab's Languages part: one language, nothing to translate
+        if (args.command === "languages-state") return { languages: { source: "en", voice: "en", captions: "en", screen: "en" }, labels: { en: "English" }, need: [], units: [], translations: {}, voiceProblem: null, speakers: "", checkedOn: "2026-11-19", format: "long" };
+        // the Playlist pages' guide and Today's next step (DECISIONS 203)
+        if (args.command === "playlist-guide") {
+          if (freshIds.has(active()?.id)) return { research: null, playlists: [] };
+          const research = window.__research ? { keywords: window.__research.keywords.length, at: window.__research.at } : null;
+          if (q.get("zg")) return { research, playlists: zgBoard(args.request.projectsDir) };
+          return { research, playlists: courseHere ? (await window.__TAURI_INTERNALS__.invoke("run_runner", { command: "channel-board", request: args.request })).playlists : [] };
+        }
         if (args.command === "course-list" && q.get("zg")) return { courses: ZG.map((pl, k) => ({ slug: pl.slug, title: pl.title, playlist: null, importedAt: "2026-11-07", hasFile: true, lessons: pl.lessons.map((t, i) => ({ id: `l${i + 1}`, position: i + 1, title: t, dir: `${args.request.projectsDir}/zg${k}-${i}`, videoTitle: t, status: "Idea" })) })) };
         if (args.command === "list-projects" && freshIds.has(active()?.id)) return { projects: [] };
-        if (args.command === "channel-state" && freshIds.has(active()?.id)) return { ...replies["channel-state"], saved: false, queue: [] };
-        if (args.command === "recipe-save") freshIds.delete(active()?.id);
+        if (args.command === "channel-state" && freshIds.has(active()?.id)) return { ...replies["channel-state"], saved: recipeSet.has(active()?.id), queue: [] };
+        if (args.command === "recipe-save" && freshIds.has(active()?.id)) recipeSet.add(active()?.id);
         if (args.command === "list-projects") return { projects: [{ id: "p", title: `Test of ${active()?.name}`, status: "Scened", dir: `${args.request.projectsDir}/test`, createdAt: "2026", gates: project.gates, series: courseHere ? SERIES : null }] };
         if (args.command === "course-preview") { if (/"schema_version":\s*"2/.test(args.request.text ?? "")) throw "This Course Content Structure is version 2.0. This app reads version 1 only. Update IdeaToVideo, then import it again."; return coursePreview(); }
         if (args.command === "course-list") { if (!courseHere) return { courses: [] }; const p = await coursePreview(); return { courses: [{ slug: p.course.slug, title: p.course.title, playlist: p.playlist, importedAt: "2026-10-11", hasFile: true, lessons: p.lessons.map((l, i) => ({ id: l.id, position: l.position, title: l.title, dir: i === 2 ? null : `${args.request.projectsDir}/test`, videoTitle: l.title, status: i === 2 ? null : ["Rendered", "Scened", null, "Idea"][i] })) }] }; }

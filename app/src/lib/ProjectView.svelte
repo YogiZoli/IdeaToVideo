@@ -43,7 +43,7 @@
 
   type Video = { file: string; seconds?: number; renderSeconds?: number; chapters: string | null; srt: string | null; chaptersNote?: string | null; cardFile?: string | null; comments?: string | null; syntheticMedia?: boolean };
   type Loaded = {
-    project: { id: string; title: string; status: string; language: string; keyword?: string | null; autopilot?: boolean; autopilotRun?: { at?: string }; render?: { state: string; at?: string; error?: string } | null; notes?: { kind?: string; text: string }[]; gates: Record<string, Gate>; series?: Series | null; recipe?: Recipe | null; start?: { kind: string; research: boolean; topic?: string } | null };
+    project: { id: string; title: string; status: string; language: string; keyword?: string | null; autopilot?: boolean; autopilotRun?: { at?: string }; scriptApproved?: { at: string } | null; render?: { state: string; at?: string; error?: string } | null; notes?: { kind?: string; text: string }[]; gates: Record<string, Gate>; series?: Series | null; recipe?: Recipe | null; start?: { kind: string; research: boolean; topic?: string } | null };
     brief: { targetLengthMin?: number } | null;
     scriptMarkdown: string | null;
     calls?: { slot: CtaSlot; keyword: string; temperature: string }[] | null;
@@ -391,7 +391,7 @@
       {:else if active === "shots"}
         <ShotMapTab {dir} {look} busy={!!pilot} planned={["pending", "approved"].includes(data.project.gates.scenes?.state ?? "")} changed={load} goto={show} next={nextAfter("shots", hasHeygen, tabList)} />
       {:else if active === "script"}
-        <ScriptGate {app} {dir} {saved} title={data.project.title} gate={data.project.gates.script} markdown={data.scriptMarkdown} briefLength={data.brief?.targetLengthMin} hasBrief={!!data.brief} fromCourse={!!data.project.series} keyword={data.project.keyword ?? null} calls={data.calls ?? null} changed={load} goto={show} {openPage} pasteFirst={data.project.recipe?.start?.text === "finished" || data.project.start?.kind === "finished"} />
+        <ScriptGate {app} {dir} {saved} title={data.project.title} gate={data.project.gates.script} markdown={data.scriptMarkdown} briefLength={data.brief?.targetLengthMin} hasBrief={!!data.brief} fromCourse={!!data.project.series} keyword={data.project.keyword ?? null} calls={data.calls ?? null} changed={load} goto={show} {openPage} pasteFirst={data.project.recipe?.start?.text === "finished" || data.project.start?.kind === "finished"} scriptApproved={data.project.scriptApproved ?? null} />
       {:else if active === "voice"}
         <VoiceGate {app} {dir} voiceInfo={data.voiceInfo} gate={data.project.gates.voice} scriptApproved={data.project.gates.script?.state === "approved"} changed={load} goto={show} />
       {:else if active === "scenes"}

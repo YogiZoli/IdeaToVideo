@@ -2,7 +2,9 @@
   // Gate 1, the script: Recommended (the AI writes it), Custom (edit it, or
   // write or paste your own: no AI needed, Zoltan 2026-10-05: "when Gemini is
   // out of tokens I cannot go on"), Approve. The comment calls sit above the
-  // script. The search keyword is chosen on the Research tab (DECISIONS 169).
+  // script. The search keyword is chosen on the Research tab (DECISIONS 169). Approve here is the
+  // user's own: it sets "script approved" (`scriptApproved`, DECISIONS 203), which a run approving
+  // the gate by itself never does, and which the Night shift's gate (Phase 11 item 3) will read.
   import { ask } from "@tauri-apps/plugin-dialog";
   import { onDestroy, untrack } from "svelte";
   import ErrorBox from "./ErrorBox.svelte";
@@ -36,6 +38,7 @@
     goto,
     openPage,
     pasteFirst = false,
+    scriptApproved = null,
   }: {
     app: AppState;
     dir: string;
@@ -53,6 +56,8 @@
     openPage?: (page: "cta" | "connections" | "avatar") => void;
     /** the recipe says a pasted text is a finished script: the paste box opens first (DECISIONS 193) */
     pasteFirst?: boolean;
+    /** the user approved this script by hand (project.json `scriptApproved`) */
+    scriptApproved?: { at: string } | null;
   } = $props();
 
   const COMMANDS = ["write-script", "save-script"];
@@ -158,7 +163,7 @@
     error = "";
     try {
       if (dirty) await runner("save-script", { projectDir: dir, markdown: draft });
-      await runner("approve-gate", { projectDir: dir, gate: "script" });
+      await runner("approve-gate", { projectDir: dir, gate: "script", byYou: true });
       await changed();
     } catch (e) {
       error = errorText(e);
@@ -216,8 +221,10 @@
   {/if}
 
   <div class="actionbar">
-    {#if approved && !dirty}
-      <span class="say"><b>Approved.</b> Next: Voice and music.</span>
+    {#if approved && !dirty && scriptApproved}
+      <span class="say"><b>Approved by you{scriptApproved.at ? ` on ${new Date(scriptApproved.at).toLocaleDateString()}` : ""}.</b> Next: Voice and music.</span>
+    {:else if approved && !dirty}
+      <span class="say"><b>Not approved by you yet.</b> A run wrote this script and went on by itself. Read it, then approve it.</span>
     {:else if editing}
       <span class="say">Read it through. Happy with it? Approve it, and the voice comes next.</span>
     {:else}
@@ -234,6 +241,9 @@
       </Advanced>
       {#if !approved || dirty}
         <button type="button" class="primary" disabled={locked || !draft.trim()} onclick={approve}>Approve and continue</button>
+      {:else if !scriptApproved}
+        <button type="button" disabled={locked} onclick={() => goto?.("voice")}>Go to Voice and music</button>
+        <button type="button" class="primary" disabled={locked || !draft.trim()} onclick={approve}>Approve the script</button>
       {:else}
         <button type="button" class="primary" onclick={() => goto?.("voice")}>Go to Voice and music</button>
       {/if}
