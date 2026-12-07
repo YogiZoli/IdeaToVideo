@@ -32,6 +32,8 @@ export function channelBoard(projectsDir) {
           title: l.videoTitle || l.title,
           dir: l.dir,
           gates: p?.gates ?? null,
+          scriptApproved: p?.scriptApproved ?? null,
+          createdAt: p?.createdAt ?? null,
           rendered: p?.render?.state === "done",
           done: isDone(p),
           sentAt: p?.publishing?.sentAt ?? null,

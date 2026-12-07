@@ -82,6 +82,8 @@ export function setGate(project, gate, patch, now = new Date()) {
   if (!GATES.includes(gate)) throw new Error(`Unknown gate: ${gate}`);
   const next = structuredClone(project);
   next.gates[gate] = { ...stripUndefined(patch), at: now.toISOString() };
+  // a script that is written again or edited is not the one the user approved (DECISIONS 203)
+  if (gate === "script" && patch.state !== "approved") delete next.scriptApproved;
   if (patch.state === "running") next.gates[gate].pid = process.pid;
   if (patch.state === "running") {
     for (const later of GATES.slice(GATES.indexOf(gate) + 1)) next.gates[later] = { state: "todo" };

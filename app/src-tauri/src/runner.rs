@@ -138,6 +138,8 @@ const COMMANDS: &[(&str, Option<&[&str]>)] = &[
     ("course-export", None),
     // Channels board and the Uploaded tick (DECISIONS 127): files only
     ("channel-board", None),
+    // the Playlist pages' guide and Today's next step (DECISIONS 203): files only
+    ("playlist-guide", None),
     ("set-upload", None),
     ("upload-info", None),
     ("traffic-card-preview", None),

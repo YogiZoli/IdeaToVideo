@@ -92,6 +92,15 @@
         "videoId": { "type": "string", "pattern": "^[A-Za-z0-9_-]{11}$" }
       }
     },
+    "scriptApproved": {
+      "type": "object",
+      "$comment": "the user approved the script on the Script tab, by hand; a run that approves the gate by itself never sets it, a new or edited script clears it. The Night shift's gate reads it (DECISIONS 203)",
+      "required": ["at"],
+      "additionalProperties": false,
+      "properties": {
+        "at": { "type": "string" }
+      }
+    },
     "titleTyped": {
       "type": "boolean",
       "$comment": "The user typed this title, so the AI does not replace it (DECISIONS 177)"

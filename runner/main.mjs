@@ -559,6 +559,12 @@ const commands = {
   // The Channels board on Home (course/board.mjs, DECISIONS 127): one
   // Identity's playlists, called once per Identity.
   "channel-board": async ({ projectsDir }) => channelBoard(projectsDir),
+  // The Playlist pages' "where am I" line and Today's next step (DECISIONS 203): the Identity's saved
+  // keyword research (how many, when) and its playlists with every lesson's state. Files only.
+  "playlist-guide": async ({ identityDir, projectsDir }) => {
+    const r = loadResearch(identityDir);
+    return { research: r ? { keywords: r.keywords.length, at: r.at } : null, playlists: channelBoard(projectsDir).playlists };
+  },
   // The Uploaded tick with the YouTube link. The upload itself stays manual.
   "set-upload": async ({ projectDir, url, at = null, clear = false }) => {
     const r = setUpload(projectDir, { url, at, clear });
@@ -648,7 +654,7 @@ const commands = {
       const dir = path.join(projectsDir, name);
       try {
         const p = recovered(dir, liveProjects);
-        projects.push({ id: p.id, title: p.title, status: p.status, dir, createdAt: p.createdAt, gates: p.gates, render: p.render ?? null, autopilotRun: !!p.autopilotRun, series: p.series ?? null, queue: p.queue ?? null, recipe: p.recipe ?? null });
+        projects.push({ id: p.id, title: p.title, status: p.status, dir, createdAt: p.createdAt, gates: p.gates, render: p.render ?? null, autopilotRun: !!p.autopilotRun, series: p.series ?? null, queue: p.queue ?? null, recipe: p.recipe ?? null, scriptApproved: p.scriptApproved ?? null, upload: p.upload ?? null });
       } catch {
         // not a project folder, or a broken one: skip it
       }
@@ -1793,7 +1799,9 @@ const commands = {
   },
   "assets-ledger": async ({ projectDir }) => readLedger(projectDir),
 
-  "approve-gate": async ({ projectDir, gate }) => {
+  // `byYou`: the Script tab's own Approve, a person read it. Only that sets `scriptApproved`, which
+  // the Night shift's gate will read (DECISIONS 203); a run or the Night shift approving the gate never does.
+  "approve-gate": async ({ projectDir, gate, byYou = false }) => {
     const current = loadProject(projectDir);
     if (gate === "script") {
       const md = path.join(projectDir, "script.md");
@@ -1807,9 +1815,10 @@ const commands = {
     }
     const mode = current.gates[gate]?.mode;
     const project = setGate(current, gate, { state: "approved", mode });
+    if (gate === "script" && byYou === true) project.scriptApproved = { at: new Date().toISOString() };
     saveProject(projectDir, project);
-    appendLog(projectDir, `${gate}: approved`);
-    return { gate: project.gates[gate], status: project.status };
+    appendLog(projectDir, `${gate}: approved${gate === "script" && byYou === true ? " by you" : ""}`);
+    return { gate: project.gates[gate], status: project.status, scriptApproved: project.scriptApproved ?? null };
   },
 };
 
