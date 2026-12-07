@@ -17,7 +17,7 @@ Today the menu shows how the app was built, not what I do each day. I open the a
 2. **Today** (replaces Home): Today's video (item 2 will add its next step, leave room for one line and one button), Latest videos, the Night shift card exactly as it works today (move it, build nothing new for it: the Night shift comes later), and one small "Make a single video now" for ad hoc videos. Week batch moves here too, unchanged.
 3. **Identity**, a dropdown with: Recipe, YouTube Channel (the YouTube Brand Channel Wizard), Voice and avatar, Footage, Manage Identity (add, duplicate, export, delete).
 4. **Wizards**, exactly three: Design, Motion, Scenes. Nothing else lives there now.
-5. **Playlist**: Keyword Research, Playlist Planner, Create Playlist File, the playlist overview from item 1.
+5. **Playlist**: Keyword Research, Playlist Planner, Create Playlist File (item 2 adds a playlist overview here).
 6. **ONE Video**: the list of videos and the eight tabs of one video, unchanged.
 7. **Publishing**: unchanged (Publishing Card, Thumbnail, PDT export).
 8. **Settings**: unchanged, with Import & Export.
@@ -26,7 +26,7 @@ Also:
 
 - Remove the "Direction" choice at the start of a new video where it only repeats what the recipe already says. Keep it where a recipe does not decide it, and log which.
 - Keep one line about RecCut ("Edit a recording? Open RecCut.") where a recording would be expected, nothing more.
-- Old links and saved state (last open page, deep links from item 1's next buttons, the Night shift) must still land on the right page. Map every old page id to its new place in one table in `pages.ts`, with a test. Item 2's next buttons will use this table.
+- Old links and saved state (last open page, the Night shift) must still land on the right page. Map every old page id to its new place in one table in `pages.ts`, with a test. Item 2's next buttons will use this table.
 - Nothing hides behind a switch, as before (DECISIONS 168).
 
 ## Rules while building
