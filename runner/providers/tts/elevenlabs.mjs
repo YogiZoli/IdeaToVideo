@@ -10,7 +10,7 @@ import path from "node:path";
 import { createHash } from "node:crypto";
 import { redact } from "../llm.mjs";
 import { wordsFromCharacters } from "./align.mjs";
-import { BusyError, patiently, busyStatus } from "../retry.mjs";
+import { BusyError, patiently, busyStatus, limitError } from "../retry.mjs";
 
 const BASE = "https://api.elevenlabs.io";
 // Eleven v4 is the default since 2026-10-06: Zoltan listened to both and v4
@@ -48,9 +48,9 @@ async function call(path, { apiKey, fetchImpl = fetch, method = "GET", body, tim
   const why = reason ? ` (${reason})` : "";
   if (res.status === 401 || res.status === 403) throw new Error(`ElevenLabs rejected the API key${why}. Check the key and its permissions.`);
   // 429 is a rate limit (too many at once) or a used-up plan (quota_exceeded):
-  // only the first is worth a wait
-  if (res.status === 429 && !/quota/i.test(reason)) throw new BusyError(`ElevenLabs rate limit reached${why}. The app waited about three minutes. Try again later.`, { status: 429 });
-  if (res.status === 429) throw new Error(`ElevenLabs quota reached${why}. Check your ElevenLabs plan.`);
+  // only the first is worth a short wait (readLimit, DECISIONS 206)
+  const limited = limitError(res.status, text, res.headers, { quota: `ElevenLabs quota reached${why}. Check your ElevenLabs plan; what was read is kept.`, rate: `ElevenLabs rate limit reached${why}. Wait a minute and try again; what was read is kept.` });
+  if (limited) throw limited;
   if (busyStatus(res.status)) throw new BusyError(`ElevenLabs answered with HTTP ${res.status}${why}. The app kept trying for about three minutes. Try again later; the parts already read are kept.`, { status: res.status });
   if (/unsupported_language/.test(reason)) throw new LanguageError(`ElevenLabs cannot read this language with this voice model${why}. Choose Eleven v4 at Voice model.`);
   // Any other 4xx is a request ElevenLabs will not accept as it is: waiting does not help

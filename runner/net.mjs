@@ -4,6 +4,10 @@
 // can create something that costs money, and paid calls have their own rules.
 // `signal` stays with the caller, because each try needs a fresh one: pass it as a
 // function, or the options are used as they are for every try.
+// A 429 whose body says the quota or the credit is used up is not tried again
+// (readLimit in providers/retry.mjs, DECISIONS 206): waiting does not fix it.
+
+import { readLimit } from "./providers/retry.mjs";
 
 const defaultSleep = (ms) => new Promise((r) => setTimeout(r, ms));
 export const TRIES = 3;
@@ -12,6 +16,16 @@ const isBusy = (status) => status === 408 || status === 429 || status >= 500;
 function waitFor(res, i) {
   const asked = Number(res?.headers?.get?.("retry-after"));
   return Number.isFinite(asked) && asked > 0 ? Math.min(asked, 30) * 1000 : 1000 * 3 ** i;
+}
+
+// A 429 that says "quota used up": read from a copy, so the caller still gets the whole answer.
+async function usedUp(res) {
+  try {
+    const body = typeof res.clone === "function" ? await res.clone().text() : "";
+    return readLimit(429, body, res.headers).kind === "quota";
+  } catch {
+    return false;
+  }
 }
 
 /** A fetch that tries a free read again. What it finally returns or throws is the last try's. */
@@ -26,6 +40,7 @@ export function retrying(fetchImpl = fetch, { tries = TRIES, sleep = defaultSlee
         const { timeout: _timeout, ...rest } = options;
         const res = await fetchImpl(url, { ...rest, ...(signal ? { signal } : {}) });
         if (last || !isBusy(res.status)) return res;
+        if (res.status === 429 && (await usedUp(res))) return res;
         await sleep(waitFor(res, i));
       } catch (e) {
         if (last) throw e;

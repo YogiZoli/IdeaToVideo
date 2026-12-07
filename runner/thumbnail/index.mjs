@@ -204,7 +204,13 @@ function keepOld(projectDir, s, slots) {
   fs.writeFileSync(path.join(to, "variants.json"), JSON.stringify(old, null, 2) + "\n");
 }
 
-export async function make({ projectDir, identityDir, apiKey, withFace = false, model = DEFAULT_MODEL, slots = null, env = process.env, fetchImpl = fetch, sleep, onProgress = () => {} }) {
+/** How long one thumbnail job waits in all for a busy or rate-limited Gemini, in seconds. */
+export const JOB_WAIT_SECONDS = 60;
+
+export async function make({ projectDir, identityDir, apiKey, withFace = false, model = DEFAULT_MODEL, slots = null, env = process.env, fetchImpl = fetch, sleep, onProgress = () => {}, parts = {} }) {
+  // `parts`: the browser and ffmpeg steps, swapped only by a test
+  const toPicture = parts.brandPicture ?? brandPicture;
+  const toJpeg = parts.compose ?? compose;
   const m = modelOf(model);
   const want = (slots ?? [1, 2, 3]).filter((n) => Number.isInteger(n) && n >= 1 && n <= VARIANTS);
   if (!want.length) throw new Error("No variant to make.");
@@ -228,28 +234,48 @@ export async function make({ projectDir, identityDir, apiKey, withFace = false, 
   const perImage = m.test || m.free ? 0 : r2(m.usdPerImage + ((PROMPT_TOKENS + refs.length * PHOTO_TOKENS) * m.inPerMillion) / 1e6);
   const errors = [];
   let spent = m.test || m.free ? 0 : estimateIdeas({ title, hook, audience, language, count: want.length }).usd; // the ideas call
+  // the whole job waits at most about a minute for a busy or rate-limited Gemini (DECISIONS 206)
+  const budget = { seconds: JOB_WAIT_SECONDS };
+  // a used-up picture quota, or a Gemini that stays limited: no more paid calls in this job, the
+  // rest is made the free way (the Brand's colours), and the sentence says why
+  let stopped = null;
   for (const [i, slot] of want.entries()) {
     const idea = ideas[i];
-    onProgress({ step: "picture", n: i + 1, of: want.length });
+    onProgress({ step: "picture", n: i + 1, of: want.length, ...(stopped ? { free: true } : {}) });
     const pictureFile = path.join(dirOf(projectDir), `v${slot}-picture.jpg`);
+    let free = m.free || !!stopped;
     try {
       if (m.test) await testPicture(pictureFile, env);
-      else if (m.free) await brandPicture(pictureFile, card.colors, slot, env);
+      else if (free) await toPicture(pictureFile, card.colors, slot, env);
       else {
         const prompt = picturePrompt({ idea, colors: card.colors, withFace, photoCount: refs.length });
-        fs.writeFileSync(pictureFile, await makePicture({ apiKey, fetchImpl, model: m.id, prompt, refs, sleep, onRetry: (r) => onProgress({ step: "retry", ...r }) }));
+        let bytes;
+        try {
+          bytes = await makePicture({ apiKey, fetchImpl, model: m.id, prompt, refs, sleep, budget, onRetry: (r) => onProgress({ step: "retry", n: i + 1, of: want.length, ...r, message: `Picture ${i + 1} of ${want.length}: ${r.message}` }) });
+        } catch (e) {
+          if (!e?.quota && !e?.transient) throw e;
+          stopped = e;
+          onProgress({ step: "stopped", n: i + 1, of: want.length, quota: !!e.quota, detail: e.detail ?? "", message: `Picture ${i + 1} of ${want.length}: ${e.message}` });
+          appendLog(projectDir, `thumbnail: Gemini stopped at picture ${i + 1} (${e.quota ? "no picture quota" : `HTTP ${e.status ?? "network"}`}${e.detail ? `, ${e.detail}` : ""}); the rest made free`);
+          free = true;
+          await toPicture(pictureFile, card.colors, slot, env);
+        }
+        if (bytes) fs.writeFileSync(pictureFile, bytes);
+      }
+      if (!free && !m.test) {
         spent = r2(spent + perImage);
         // every outside asset is in the ledger; a problem with the ledger never loses a paid picture
         try {
-          logAsset(projectDir, { file: rel(projectDir, pictureFile), title: "Thumbnail picture", source: "gemini", license: "gemini-terms", author: "AI generated", model: m.id, prompt, costUsd: perImage, date: new Date().toISOString().slice(0, 10) });
+          logAsset(projectDir, { file: rel(projectDir, pictureFile), title: "Thumbnail picture", source: "gemini", license: "gemini-terms", author: "AI generated", model: m.id, prompt: picturePrompt({ idea, colors: card.colors, withFace, photoCount: refs.length }), costUsd: perImage, date: new Date().toISOString().slice(0, 10) });
         } catch (e) {
           appendLog(projectDir, `thumbnail: not in the license ledger, ${e.message}`);
         }
       }
       onProgress({ step: "compose", n: i + 1, of: want.length });
       const file = path.join(dirOf(projectDir), `v${slot}.jpg`);
-      const c = await compose({ identityDir, picture: pictureFile, words: idea.words, accent: idea.accent, out: file, language, env });
-      s.variants.push({ slot, words: idea.words, accent: idea.accent, picture: idea.picture, pictureFile: rel(projectDir, pictureFile), file: rel(projectDir, file), bytes: c.bytes, textRatio: c.textRatio, accentRatio: c.accentRatio, withFace, model: m.id, test: !!m.test, at: new Date().toISOString() });
+      const c = await toJpeg({ identityDir, picture: pictureFile, words: idea.words, accent: idea.accent, out: file, language, env });
+      const made = free && !m.free ? "brand" : m.id;
+      s.variants.push({ slot, words: idea.words, accent: idea.accent, picture: free ? `Brand colours ${slot}` : idea.picture, pictureFile: rel(projectDir, pictureFile), file: rel(projectDir, file), bytes: c.bytes, textRatio: c.textRatio, accentRatio: c.accentRatio, withFace: withFace && !free, model: made, test: !!m.test, at: new Date().toISOString() });
     } catch (e) {
       errors.push({ slot, message: String(e.message) });
     }
@@ -259,8 +285,10 @@ export async function make({ projectDir, identityDir, apiKey, withFace = false, 
   s = { ...s, spentUsd: r2((s.spentUsd ?? 0) + spent), history: [...(s.history ?? []), { at: new Date().toISOString(), model: m.id, withFace, slots: want, usd: spent, failed: errors.map((e) => e.slot) }] };
   saveState(projectDir, s);
   appendLog(projectDir, `thumbnail: ${want.length - errors.length} of ${want.length} made with ${m.id}${withFace ? ", with face" : ""}, about $${spent.toFixed(2)}${errors.length ? `; failed: ${errors.map((e) => `${e.slot} (${e.message})`).join("; ")}` : ""}`);
-  if (errors.length === want.length) throw new Error(errors[0].message);
-  return { ...stateView({ projectDir, identityDir }), errors, spent };
+  if (errors.length === want.length) throw new Error(stopped ? stopped.message : errors[0].message);
+  // the sentence on the Thumbnail page: why Gemini stopped and what was made instead
+  const note = stopped ? `${stopped.message} ${want.length - errors.length === 1 ? "This thumbnail was" : "These thumbnails were"} made free instead, in your Brand's colours with the AI's words.` : null;
+  return { ...stateView({ projectDir, identityDir }), errors, spent, note };
 }
 
 // "Edit words": the same picture, new words. Free.

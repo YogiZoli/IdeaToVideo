@@ -10,7 +10,6 @@ import { wordsFromCharacters } from "./providers/tts/align.mjs";
 import { listVoices, speak, previewAllowed } from "./providers/tts/elevenlabs.mjs";
 import { parseIntegrated, joinFilter, musicGainDb, mixFilter, joinBlocks, mix, loudness, duration, PAUSE_SECONDS } from "./audio.mjs";
 import { makeVoice, VOICE_PROVIDERS } from "./gates/voice/index.mjs";
-import { WAITS } from "./providers/retry.mjs";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const KEY = "el-test-0123456789abcdefghij";
@@ -325,8 +324,8 @@ test("a busy voice service is waited out, and a failed run keeps the parts alrea
 test("gemini: quota and key errors are plain and never show the key", async () => {
   const mk = (status) => async () => ({ ok: false, status, text: async () => JSON.stringify({ error: { message: `bad ${KEY}` } }) });
   const waited = [];
-  await assert.rejects(geminiSpeak({ apiKey: KEY, fetchImpl: mk(429), text: "x.", sleep: async (ms) => waited.push(ms) }), (e) => /free quota/.test(e.message) && !e.message.includes(KEY));
-  assert.equal(waited.length, WAITS.length, "a rate limit is waited out first");
+  await assert.rejects(geminiSpeak({ apiKey: KEY, fetchImpl: mk(429), text: "x.", sleep: async (ms) => waited.push(ms) }), (e) => /limiting voice calls/.test(e.message) && !e.message.includes(KEY));
+  assert.equal(waited.length, 2, "a rate limit is waited out at most twice (DECISIONS 206)");
   waited.length = 0;
   await assert.rejects(geminiSpeak({ apiKey: KEY, fetchImpl: mk(403), text: "x.", sleep: async (ms) => waited.push(ms) }), /rejected the API key/);
   assert.equal(waited.length, 0, "a refused key is not tried again");

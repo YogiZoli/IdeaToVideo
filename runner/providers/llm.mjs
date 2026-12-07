@@ -13,6 +13,7 @@
 // never part of an error message: every message goes through redact().
 
 import { claudeChat } from "./claude.mjs";
+import { readLimit } from "./retry.mjs";
 
 export const PROVIDERS = {
   // overloaded (5xx) after the retries: the same request once more on the
@@ -66,11 +67,14 @@ async function freeModel(which, fetchImpl) {
 const isFreeChoice = (provider, model) => provider === "openrouter" && /^free(:\d+)?$/.test(String(model ?? ""));
 
 export class LlmError extends Error {
-  constructor(message, { status, retryable = false, offline = false } = {}) {
+  constructor(message, { status, retryable = false, offline = false, quota = false } = {}) {
     super(message);
     this.name = "LlmError";
     this.status = status;
     this.retryable = retryable;
+    // a 429 that says the quota is used up (readLimit, DECISIONS 206): the next model may still
+    // answer (Gemini counts per model), but no wait and no second try helps this one
+    this.quota = quota;
     // no configured AI answered: the caller goes on by hand or by rule
     this.offline = offline;
   }
@@ -102,6 +106,9 @@ export function bodyMessage(body) {
   }
   return text;
 }
+
+// A used-up quota, in one sentence (DECISIONS 206).
+export const quotaText = (label) => `${label} says this key's quota is used up for this model. Wait until it resets, turn on billing for the key, or choose another AI in Settings.`;
 
 // The message the user sees, per HTTP status. No response body text for auth
 // errors, the provider sometimes echoes part of the key back.
@@ -159,6 +166,7 @@ async function chatProvider(opts) {
   const sleep = opts.sleep ?? defaultSleep;
   let last;
   for (let round = 0; ; round++) {
+    let quotaOnly = true;
     for (let i = 0; i < models.length; i++) {
       if (i > 0) {
         report({ step: "fallback", provider: opts.provider, from: models[i - 1], to: models[i], status: last?.status });
@@ -170,10 +178,13 @@ async function chatProvider(opts) {
         // only a busy model hands over; a rejected key or request does not
         if (!transient(e) || (i === 0 && round === 0 && opts.noFallback)) throw e;
         last = e;
+        if (!e.quota) quotaOnly = false;
         if (last.status === undefined) break;
       }
     }
     const noConnection = last.status === undefined;
+    // every model said its quota is used up: no wait brings it back (DECISIONS 206)
+    if (quotaOnly && last.quota) throw last;
     if (round >= (noConnection ? Math.min(1, waits.length) : waits.length)) throw last;
     const label = p?.label ?? opts.provider;
     report({ step: "retry", provider: opts.provider, status: last.status ?? "network", round: round + 1, of: noConnection ? 1 : waits.length, waitSeconds: waits[round], message: `${label} is busy (${why(last)}). Trying again in ${waits[round]} s, round ${round + 1} of ${noConnection ? 1 : waits.length}.` });
@@ -320,8 +331,9 @@ async function chatOnce({ provider, apiKey, model, effort = null, messages, json
       return text;
     }
     const text = redact(await res.text().catch(() => ""), apiKey);
-    const retryable = res.status === 429 || res.status >= 500;
-    lastError = new LlmError(friendlyError(p.label, res.status, text), { status: res.status, retryable });
+    const quota = readLimit(res.status, text, res.headers).kind === "quota";
+    const retryable = !quota && (res.status === 429 || res.status >= 500);
+    lastError = new LlmError(quota ? quotaText(p.label) : friendlyError(p.label, res.status, text), { status: res.status, retryable, quota });
     report({ step: "retry", provider, model: useModel, attempt: i + 1, of: attempts, status: res.status });
     if (!retryable) throw lastError;
     if (i < attempts - 1) await sleep(retryAfterMs(res) ?? backoffMs(i));
@@ -365,8 +377,9 @@ async function searchOnce({ provider, apiKey, model, messages, temperature = 0.2
       return { text, chunks: (g.groundingChunks ?? []).map((x) => x.web).filter((w) => w?.uri), supports: g.groundingSupports ?? [], queries: g.webSearchQueries ?? [] };
     }
     const said = redact(await res.text().catch(() => ""), apiKey);
-    const retryable = res.status === 429 || res.status >= 500;
-    lastError = new LlmError(friendlyError(p.label, res.status, said), { status: res.status, retryable });
+    const quota = readLimit(res.status, said, res.headers).kind === "quota";
+    const retryable = !quota && (res.status === 429 || res.status >= 500);
+    lastError = new LlmError(quota ? quotaText(p.label) : friendlyError(p.label, res.status, said), { status: res.status, retryable, quota });
     report({ step: "retry", provider, model: useModel, attempt: i + 1, of: attempts, status: res.status });
     if (!retryable) throw lastError;
     if (i < attempts - 1) await sleep(retryAfterMs(res) ?? backoffMs(i));

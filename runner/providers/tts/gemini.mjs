@@ -12,7 +12,7 @@
 import { readJson } from "../../net.mjs";
 import { redact } from "../llm.mjs";
 import { closesSentence } from "../../timing/sentences.mjs";
-import { BusyError, patiently, busyStatus } from "../retry.mjs";
+import { BusyError, patiently, busyStatus, limitError } from "../retry.mjs";
 
 const ENDPOINT = "https://generativelanguage.googleapis.com/v1beta/interactions";
 export const DEFAULT_MODEL = "gemini-3.8-flash-tts";
@@ -117,9 +117,12 @@ async function ttsOnce({ apiKey, fetchImpl = fetch, model, voice, style, text })
     }
     const why = msg ? ` (${msg})` : "";
     if (res.status === 401 || res.status === 403) throw new Error(`Gemini rejected the API key${why}. Check the key in Settings.`);
-    // the day's free requests are used up: waiting three minutes cannot help, so say it at once
-    if (res.status === 429 && /per day|perday|daily/i.test(msg)) throw new Error(`Gemini's free voice has used its readings for today${why}. Try again then, or choose another voice for this video on the Voice tab. What was read is kept.`);
-    if (res.status === 429) throw new BusyError(`Gemini free quota or rate limit reached${why}. The app waited about three minutes. Try again later, or use ElevenLabs.`, { status: 429 });
+    // a used-up quota is said at once, a rate limit waits a little (readLimit, DECISIONS 206)
+    const limited = limitError(res.status, t, res.headers, {
+      quota: (r) => (r.zero ? `Your Gemini key has no quota for this voice model. Turn on billing for the key in Google AI Studio, or choose another voice for this video on the Voice tab. What was read is kept.` : `Gemini's free voice has used its readings for today${why}. Try again then, or choose another voice for this video on the Voice tab. What was read is kept.`),
+      rate: `Gemini is limiting voice calls right now${why}. Wait a minute and try again; what was read is kept.`,
+    });
+    if (limited) throw limited;
     if (res.status === 404) throw new Error(`Gemini does not know this voice model${why}.`);
     if (busyStatus(res.status)) throw new BusyError(`Gemini answered with HTTP ${res.status}${why}. The app kept trying for about three minutes. Try again later; the parts already read are kept.`, { status: res.status });
     throw new Error(`Gemini answered with HTTP ${res.status}${why}. Try again later.`);
