@@ -33,6 +33,6 @@ Do not do the menu restructure (Phase 11 item 2) in this session, and do not mov
 
 ## Finish
 
-- Commit on a new branch `next-step-obvious` with clear messages, push the branch, do NOT open a pull request.
+- Work on a branch `next-step-obvious`, commit with clear messages, then merge it into `main`, push `main`, delete the branch. Do NOT open a pull request: `build.yml` runs on `pull_request` and costs Actions billing.
 - Update `STATUS.md` (a new "Now" section in Hungarian, like the others), `DECISIONS.md` (the next free numbers), `docs/BUILD_PLAN.md` (Phase 11 item 1 done, "Next step" at the bottom).
 - Tell me in Hungarian, in plain words: what changed on screen, how I try it on my ZG C2C GoHighLevel playlists, and the "Fájlok" block from my CLAUDE.md (installer path, repo folder, the open command).
