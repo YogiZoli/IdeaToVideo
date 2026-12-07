@@ -5,14 +5,14 @@
 
 import type { TabId } from "./tabs";
 
-type Gates = Record<string, { state?: string } | undefined | null>;
+type Gates = Record<string, { state?: string; at?: string } | undefined | null>;
 
 /** What a video's files say: a ONE Video summary (list-projects) or a lesson of the board (playlist-guide). */
 export type VideoFacts = {
   gates?: Gates | null;
-  render?: { state?: string } | null;
+  render?: { state?: string; at?: string } | null;
   rendered?: boolean;
-  upload?: unknown;
+  upload?: { at?: string } | unknown;
   scriptApproved?: { at?: string } | null;
 };
 
@@ -75,27 +75,47 @@ export type Lesson = { courseSlug: string; courseTitle?: string | null; playlist
 export type Item = VideoFacts & { dir: string; title: string; createdAt?: string; queue?: { position: number } | null; series?: Lesson | null; recipe?: { engine?: string } | null };
 export type NextPick<T extends Item> = { video: T; step: Step; others: number };
 
+/** The last day anything happened to a video: made, a step done or tried, approved, uploaded ("2026-12-07"). */
+export function lastDay(v: Item): string {
+  const at = (x: unknown) => (x && typeof x === "object" && "at" in x ? String((x as { at?: unknown }).at ?? "") : "");
+  const times = [String(v.createdAt ?? ""), at(v.scriptApproved), at(v.upload), at(v.render), ...Object.values(v.gates ?? {}).map(at)];
+  return times.filter(Boolean).sort().at(-1)?.slice(0, 10) ?? "";
+}
+
 /**
- * Today's video (DECISIONS 173, 203): a queued video first, in its order; then a lesson of a
- * playlist, the playlist already started first, in playlist order; then the newest other video not
- * rendered. A rendered lesson waits for its Uploaded tick (playlists go up in order); an ad hoc video
- * is done once rendered. `others`: how many more have a step left.
+ * Today's video (DECISIONS 173, 203, 205): a queued video first, in its order; then a lesson of a
+ * playlist: the playlist made or worked on most recently (by day) first, on the same day the one
+ * made first, then by name; inside it the first lesson with a step left. A rendered lesson waits for
+ * its Uploaded tick (playlists go up in order); an ad hoc video is done once rendered. Then the
+ * newest other video. `others`: how many more have a step left.
  */
 export function pickNext<T extends Item>(list: T[], hasHeygen: boolean): NextPick<T> | null {
   const steps = new Map(list.map((v) => [v, nextStepOf(v, hasHeygen, !!v.series)]));
   const open = list.filter((v) => steps.get(v));
   if (!open.length) return null;
-  // a playlist is started once any lesson of it got past "prepared"
-  const started = new Set(list.filter((v) => v.series && stageOf(v) !== "prepared").map((v) => v.series!.courseSlug));
-  const rank = (v: T): (number | string)[] =>
-    // two playlists not started yet: the one made first, then by name
-    v.queue ? [0, v.queue.position, ""] : v.series ? [1, started.has(v.series.courseSlug) ? 0 : 1, v.series.playlistPosition ?? 999, String(v.createdAt ?? ""), v.series.courseTitle ?? v.series.courseSlug] : [2, 0, 0, ""];
-  const cmp = (a: T, b: T) => {
-    const ra = rank(a), rb = rank(b);
-    for (let i = 0; i < Math.max(ra.length, rb.length); i++) {
-      const x = ra[i] ?? "", y = rb[i] ?? "";
-      if (x === y) continue;
-      return typeof x === "number" && typeof y === "number" ? x - y : String(x).localeCompare(String(y));
+  // per playlist: the last day it was made or worked on, and when it was made
+  const day = new Map<string, string>(), made = new Map<string, string>();
+  for (const v of list) {
+    if (!v.series) continue;
+    const k = v.series.courseSlug, d = lastDay(v), c = String(v.createdAt ?? "");
+    if (d > (day.get(k) ?? "")) day.set(k, d);
+    if (c && (!made.has(k) || c < made.get(k)!)) made.set(k, c);
+  }
+  const group = (v: T) => (v.queue ? 0 : v.series ? 1 : 2);
+  const cmp = (a: T, b: T): number => {
+    const ga = group(a), gb = group(b);
+    if (ga !== gb) return ga - gb;
+    if (ga === 0) return a.queue!.position - b.queue!.position;
+    if (ga === 1) {
+      const ka = a.series!.courseSlug, kb = b.series!.courseSlug;
+      if (ka !== kb) {
+        const da = day.get(ka) ?? "", db = day.get(kb) ?? "";
+        if (da !== db) return db.localeCompare(da);
+        const ma = made.get(ka) ?? "", mb = made.get(kb) ?? "";
+        if (ma !== mb) return ma.localeCompare(mb);
+        return String(a.series!.courseTitle ?? ka).localeCompare(String(b.series!.courseTitle ?? kb));
+      }
+      return (a.series!.playlistPosition ?? 999) - (b.series!.playlistPosition ?? 999);
     }
     // two ad hoc videos: the newest first
     return String(b.createdAt ?? "").localeCompare(String(a.createdAt ?? ""));
