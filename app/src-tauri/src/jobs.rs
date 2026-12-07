@@ -57,6 +57,11 @@ const GATE_WORK: &[&str] = &[
     "avatar-layout", "build-video", "render-video",
 ];
 
+/// Picture jobs take their own lane of the key (DECISIONS 206): a picture model has its own
+/// quota, so a thumbnail waiting on a limited or used-up picture quota never holds the key that
+/// the script and the research need. Two picture jobs on one key still go one at a time.
+const PICTURE_JOBS: &[&str] = &["thumbnail-make"];
+
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Class {
     LocalHeavy,
@@ -70,6 +75,7 @@ pub fn class_of(command: &str, key: Option<(&str, &str)>) -> Class {
         return Class::LocalHeavy;
     }
     match key {
+        Some((name, owner)) if PICTURE_JOBS.contains(&command) => Class::Key(format!("{name}@{owner} pictures")),
         Some((name, owner)) if KEY_JOBS.contains(&command) => Class::Key(format!("{name}@{owner}")),
         _ => Class::Free,
     }
@@ -285,6 +291,29 @@ mod tests {
         assert_eq!(class_of("list-voices", Some(("elevenlabs", "app"))), Class::Free);
         assert_eq!(class_of("test-llm", Some(("gemini", "app"))), Class::Free);
         assert_eq!(class_of("list-projects", None), Class::Free);
+        assert_eq!(class_of("thumbnail-make", Some(("gemini", "app"))), Class::Key("gemini@app pictures".into()), "pictures have their own lane");
+    }
+
+    #[test]
+    fn a_script_starts_while_a_thumbnail_waits_on_gemini() {
+        // 2026-12-07: a thumbnail waiting minutes on a picture quota held the key, so the script and
+        // the research waited behind it (DECISIONS 206)
+        let jobs = Arc::new(Jobs::default());
+        let thumb = jobs.start(info("thumbnail-make", "/p/A"), class_of("thumbnail-make", Some(("gemini", "app"))), &mut |_| {}).unwrap();
+        let mut told = Vec::new();
+        let script = jobs.start(info("write-script", "/p/A"), class_of("write-script", Some(("gemini", "app"))), &mut |m| told.push(m)).unwrap();
+        assert!(told.is_empty(), "the script did not wait: {told:?}");
+        drop(script);
+        // a second picture job on the same key still waits for the first
+        let j2 = jobs.clone();
+        let waited = std::thread::spawn(move || {
+            let mut msg = String::new();
+            let _t = j2.start(info("thumbnail-make", "/p/C"), class_of("thumbnail-make", Some(("gemini", "app"))), &mut |m| msg = m);
+            msg
+        });
+        std::thread::sleep(std::time::Duration::from_millis(200));
+        drop(thumb);
+        assert!(waited.join().unwrap().contains("same key"));
     }
 
     #[test]

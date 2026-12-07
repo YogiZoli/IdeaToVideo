@@ -7,7 +7,7 @@
 
 import { readJson } from "../../net.mjs";
 import { redact } from "../llm.mjs";
-import { BusyError, busyStatus } from "../retry.mjs";
+import { BusyError, busyStatus, limitError } from "../retry.mjs";
 import { bySentence } from "./cloudvoice.mjs";
 
 const BASE = "https://texttospeech.googleapis.com/v1";
@@ -31,6 +31,8 @@ async function call(path, { apiKey, fetchImpl = fetch, body }) {
   }
   const why = msg ? ` (${msg})` : "";
   if (res.status === 401 || res.status === 403) throw new Error(`Google Cloud refused the key${why}. Check that the key is right and that Text-to-Speech is turned on for its project.`);
+  const limited = limitError(res.status, t, res.headers, { quota: `Google Cloud's Text-to-Speech quota for this key is used up${why}. Check the quota or billing of its project in Google Cloud, or choose another voice.`, rate: `Google Cloud is limiting voice calls right now${why}. Wait a minute and try again.` });
+  if (limited) throw limited;
   if (busyStatus(res.status)) throw new BusyError(`Google Cloud answered with HTTP ${res.status}${why}. The app kept trying for about three minutes. Try again later.`, { status: res.status });
   throw new Error(`Google Cloud did not accept the request (HTTP ${res.status})${why}.`);
 }

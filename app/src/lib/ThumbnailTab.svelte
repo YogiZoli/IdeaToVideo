@@ -44,6 +44,8 @@
   const locked = $derived(busy || !!job);
   let error = $state("");
   let note = $state("");
+  // why Gemini stopped and what was made instead: stays on the page after the job
+  let stopped = $state("");
   let step = $state("");
   let stamp = $state(Date.now());
   let withFace = $state(false);
@@ -90,12 +92,18 @@
     if (s.step === "picture") step = `${noKeyNeeded ? "Making picture" : "Gemini is drawing picture"} ${s.n} of ${s.of}...`;
     if (s.step === "compose") step = `Putting the words on picture ${s.n} of ${s.of}...`;
     if (s.step === "retry") step = typeof s.message === "string" ? s.message : "Gemini is busy, trying again...";
+    // Gemini stopped (no picture quota, or it stays limited): said at once, the rest is made free (DECISIONS 206)
+    if (s.step === "stopped" && typeof s.message === "string") {
+      stopped = s.message;
+      step = `${s.message} Making the rest free, in your Brand's colours...`;
+    }
   });
   onDestroy(() => unlisten.then((f) => f()));
 
   async function make(slots: number[] | null = null) {
     error = "";
     note = "";
+    stopped = "";
     let e: Estimate;
     try {
       e = (await runner<{ estimate: Estimate }>("thumbnail-estimate", { projectDir: dir, withFace, model, ...(slots ? { slots } : {}) })).estimate;
@@ -113,11 +121,12 @@
     busy = true;
     step = "Starting...";
     try {
-      const r = await runner<State & { spent: number }>("thumbnail-make", { projectDir: dir, service: "gemini", withFace, model, ...(slots ? { slots } : {}) });
+      const r = await runner<State & { spent: number; note?: string | null }>("thumbnail-make", { projectDir: dir, service: "gemini", withFace, model, ...(slots ? { slots } : {}) });
       st = r;
       drafts = Object.fromEntries(r.variants.map((v) => [v.slot, v.words]));
       stamp = Date.now();
       const failed = r.errors ?? [];
+      stopped = r.note ?? "";
       note = `${n - failed.length} of ${n} made${e.test ? "" : `, about ${usd(r.spent)}`}.${failed.length ? ` Failed: ${failed.map((f) => `${f.slot} (${f.message})`).join("; ")}` : ""}`;
     } catch (x) {
       error = errorText(x);
@@ -196,6 +205,7 @@
       {#if st.spentUsd > 0}<span class="hint">Spent on this video's thumbnails: about {usd(st.spentUsd)}</span>{/if}
     </div>
     {#if !st.title}<p class="warn">The video has no YouTube title yet. <button type="button" class="link" onclick={() => goto("script")}>Choose one on the Script tab</button>.</p>{/if}
+    {#if stopped && !busy}<p class="warn">{stopped}</p>{/if}
     {#if note}<p class="saved">{note}</p>{/if}
     {#if error}<ErrorBox message={error} context={{ step: "thumbnail" }} />{/if}
 
@@ -238,6 +248,7 @@
 </section>
 
 <style>
+  .warn { margin: 8px 0; padding: 8px 12px; border-radius: 8px; background: var(--warning-surface); color: var(--warning-text); font-size: 14px; }
   .opts { display: flex; gap: 24px; flex-wrap: wrap; align-items: flex-end; margin: 8px 0; }
   fieldset { border: 0; padding: 0; margin: 0; display: flex; gap: 14px; align-items: center; }
   legend { font-weight: 600; margin-bottom: 4px; }

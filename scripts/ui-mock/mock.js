@@ -216,7 +216,7 @@ const replies = {
     week: 7,
   },
   "recipe-save": { recipe: { engine: "script" } },
-  "thumbnail-state": { withFace: false, model: "free", variants: [], chosen: null, chosenFile: null, spentUsd: 0, photos: [], models: [{ id: "free", label: "Brand colours (free, no AI)", usdPerImage: 0, test: false, free: true }, { id: "gemini-nano-banana-2.1", label: "Gemini picture", usdPerImage: 0.0336, test: false }], title: "How to turn viewers into subscribers", hasVideo: false, maxWords: 4 },
+  "thumbnail-state": { withFace: false, model: q.get("quota429") ? "gemini-nano-banana-2.1" : "free", variants: [], chosen: null, chosenFile: null, spentUsd: 0, photos: [], models: [{ id: "free", label: "Brand colours (free, no AI)", usdPerImage: 0, test: false, free: true }, { id: "gemini-nano-banana-2.1", label: "Gemini picture", usdPerImage: 0.0336, test: false }], title: "How to turn viewers into subscribers", hasVideo: false, maxWords: 4 },
   "thumbnail-photos": { photos: [], max: 3 },
   "keyword-ideas": { keywords: [{ keyword: "turn viewers into subscribers", monthlySearches: 1200, competition: 30, score: 62, growthPct: 4 }, { keyword: "how to get subscribers", monthlySearches: 8800, competition: 71, score: 41, growthPct: 1 }] },
   "video-keyword": { keyword: null },
@@ -481,6 +481,26 @@ window.__TAURI_INTERNALS__ = {
         if (args.command === "motion-preview") { await new Promise((r) => setTimeout(r, 1500)); return { file: "/preview/motion.mp4", seconds: 18, renderSeconds: 41, notes: [], transitions: ["cross-warp-morph", "blur-crossfade", "cross-warp-morph", "blur-crossfade", "crossfade"] }; }
         if (args.command === "dictionary-save") { dictionary = args.request.dictionary; return { dictionary }; }
         if (args.command === "dictionary-check") return { findings: dictionary.banned.length ? [{ kind: "banned", term: dictionary.banned[0].term, found: dictionary.banned[0].term, instead: dictionary.banned[0].instead, where: "script open.problem" }, { kind: "spelling", term: "Owner", found: "owner", where: "scene 2 text" }] : [] };
+        // ?quota429=1: a Gemini key with no picture quota (DECISIONS 206). Picture 1 answers 429 in a
+        // second, pictures 2 and 3 are not asked for, all three are made free; the job is a job of its
+        // own ("pictures" lane), so Write the script still starts at once.
+        if (args.command === "thumbnail-estimate") return { estimate: q.get("quota429") ? { usd: 0.1, images: 3, text: "about $0.10" } : { usd: 0, images: 3, text: "nothing" } };
+        if (args.command === "thumbnail-make" && q.get("quota429")) {
+          const job = { id: nextJob++, command: "thumbnail-make", identity: "my-identity", identityName: "My Identity", project: args.request.projectDir ?? null, state: "running" };
+          jobs.push(job);
+          window.__emit("jobs-changed", [...jobs]);
+          const say = (progress, ms) => new Promise((r) => setTimeout(() => (window.__emit("runner-progress", { command: "thumbnail-make", project: job.project, progress }), r()), ms));
+          const sentence = "Your Gemini key has no picture quota. Turn on billing for this key in Google AI Studio, or pick another picture model.";
+          await say({ step: "ideas" }, 300);
+          await say({ step: "picture", n: 1, of: 3 }, 400);
+          await say({ step: "stopped", n: 1, of: 3, quota: true, detail: "GenerateRequestsPerDayPerProjectPerModel-FreeTier, limit 0", message: `Picture 1 of 3: ${sentence}` }, 700);
+          for (const n of [2, 3]) await say({ step: "picture", n, of: 3, free: true }, slow / 3);
+          jobs.splice(jobs.indexOf(job), 1);
+          window.__emit("jobs-changed", [...jobs]);
+          const variants = [1, 2, 3].map((slot) => ({ slot, words: ["Ask one question", "Viewers to subscribers", "Stop begging for subs"][slot - 1], accent: 1, picture: `Brand colours ${slot}`, pictureFile: `thumbnail/v${slot}-picture.jpg`, file: `/preview/${slot}.png`, withFace: false, model: "brand", test: false }));
+          replies["thumbnail-state"] = { ...replies["thumbnail-state"], variants };
+          return { ...replies["thumbnail-state"], errors: [], spent: 0.004, note: `${sentence} These thumbnails were made free instead, in your Brand's colours with the AI's words.` };
+        }
         return replies[args.command] ?? {};
     }
     return null;

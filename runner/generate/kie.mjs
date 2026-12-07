@@ -17,7 +17,7 @@ import { retrying } from "../net.mjs";
 import fs from "node:fs";
 import path from "node:path";
 import { redact } from "../providers/llm.mjs";
-import { BusyError, busyStatus } from "../providers/retry.mjs";
+import { BusyError, busyStatus, limitError } from "../providers/retry.mjs";
 
 export const API = "https://api.kie.ai/api/v1";
 const UPLOAD = "https://kieai.redpandaai.co/api/file-base64-upload";
@@ -83,6 +83,9 @@ export async function call(url, { apiKey, method = "GET", body, fetchImpl = fetc
   const why = redact(String(json?.msg ?? "").slice(0, 200), apiKey);
   if (code === 401 || res.status === 401 || res.status === 403) throw new Error("Kie AI rejected the API key. Check it in Settings, Connections.");
   if (code === 402) throw new Error("Kie AI says the account has too few credits. Nothing was made. Add credits at kie.ai, then approve again.");
+  // a 429 is read once (DECISIONS 206): no credit stops at once, a rate limit waits a little
+  const limited = code === 429 || res.status === 429 ? limitError(429, redact(text, apiKey), res.headers, { quota: `Kie AI says the account's limit or credits are used up (${why || 429}). Nothing was made. Check your credits at kie.ai.`, rate: `Kie AI is limiting calls right now (${why || 429}). Wait a minute and try again.` }) : null;
+  if (limited) throw limited;
   if (busyStatus(code) || busyStatus(res.status) || code === 455) throw new BusyError(`Kie AI is busy (${why || code}).`, { status: code });
   throw new Error(`Kie AI refused the request (${code}${why ? `: ${why}` : ""}).`);
 }

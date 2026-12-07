@@ -6,7 +6,7 @@
 
 import { readJson } from "../net.mjs";
 import { redact } from "../providers/llm.mjs";
-import { BusyError, patiently, busyStatus } from "../providers/retry.mjs";
+import { BusyError, patiently, busyStatus, limitError } from "../providers/retry.mjs";
 
 const ENDPOINT = "https://generativelanguage.googleapis.com/v1beta/interactions";
 
@@ -47,7 +47,9 @@ async function once({ apiKey, fetchImpl, body }) {
     }
     const why = msg ? ` (${msg})` : "";
     if (res.status === 401 || res.status === 403) throw new Error(`Gemini rejected the API key for pictures${why}. Picture models need billing turned on for the key in Google AI Studio. Check the key in Settings.`);
-    if (res.status === 429) throw new BusyError(`Gemini's picture quota or rate limit is reached${why}. Picture models have no free quota: turn on billing for the key in Google AI Studio, or try again later.`, { status: 429 });
+    // read once (DECISIONS 206): no picture quota stops at once, a rate limit waits a little
+    const limited = limitError(res.status, t, res.headers, { quota: pictureQuota, rate: "Gemini is limiting picture calls right now. Wait a minute and press Make thumbnails again." });
+    if (limited) throw limited;
     if (res.status === 404) throw new Error(`Gemini does not know this picture model${why}.`);
     if (busyStatus(res.status)) throw new BusyError(`Gemini answered with HTTP ${res.status}${why}. The app kept trying for about three minutes. Try again later.`, { status: res.status });
     throw new Error(`Gemini answered with HTTP ${res.status}${why}.`);
@@ -57,9 +59,15 @@ async function once({ apiKey, fetchImpl, body }) {
   return Buffer.from(data, "base64");
 }
 
+/** The sentence for a used-up picture quota: what it is and what the user can do. */
+export function pictureQuota(r) {
+  if (r.zero || !r.daily) return "Your Gemini key has no picture quota. Turn on billing for this key in Google AI Studio, or pick another picture model.";
+  return "Your Gemini key's picture quota for today is used up. Try again tomorrow, turn on billing for this key in Google AI Studio, or pick another picture model.";
+}
+
 // { prompt, refs: [{ mime, data(base64) }] } -> JPEG bytes
-export async function makePicture({ apiKey, fetchImpl = fetch, model, prompt, refs = [], onRetry, sleep }) {
+export async function makePicture({ apiKey, fetchImpl = fetch, model, prompt, refs = [], onRetry, sleep, budget = null }) {
   if (!apiKey) throw new Error("No Gemini API key set. Add it in Settings, AI key or Connections.");
   const body = requestBody({ model, prompt, refs });
-  return patiently(() => once({ apiKey, fetchImpl, body }), { label: "Gemini", onRetry, sleep });
+  return patiently(() => once({ apiKey, fetchImpl, body }), { label: "Gemini", onRetry, sleep, budget });
 }

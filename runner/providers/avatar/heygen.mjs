@@ -11,7 +11,7 @@ import { retrying } from "../../net.mjs";
 import fs from "node:fs";
 import path from "node:path";
 import { redact } from "../llm.mjs";
-import { BusyError, busyStatus } from "../retry.mjs";
+import { BusyError, busyStatus, limitError } from "../retry.mjs";
 
 const API = "https://api.heygen.com";
 
@@ -80,6 +80,9 @@ export async function call(apiKey, pathname, { method = "GET", body, headers = {
     throw new BusyError(`Could not reach HeyGen: ${redact(e.message, apiKey)}`);
   }
   const text = redact(await res.text().catch(() => ""), apiKey);
+  // a used-up limit is said at once, a rate limit waits a little (readLimit, DECISIONS 206)
+  const limited = res.ok ? null : limitError(res.status, text, res.headers, { quota: friendly(res.status, text).replace("Wait a little and try again.", "Check your HeyGen API plan and balance at app.heygen.com."), rate: friendly(res.status, text) });
+  if (limited) throw limited;
   if (!res.ok && busyStatus(res.status)) throw new BusyError(friendly(res.status, text), { status: res.status });
   if (!res.ok) throw new Error(friendly(res.status, text));
   let json;

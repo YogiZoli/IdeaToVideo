@@ -1,10 +1,19 @@
 # STATUS: IdeaToVideo
 
-Frissítve: 2026-12-07 (a következő lépés mindig látszik, DECISIONS 203 és 204, Phase 11 2. tétel kész; az új menü, DECISIONS 202; sorrend: előbb a napi használat, DECISIONS 201; stratégia, DECISIONS 199 és 200)
+Frissítve: 2026-12-07 (thumbnail 429 javítás, DECISIONS 206; a következő lépés mindig látszik, DECISIONS 203 és 204, Phase 11 2. tétel kész; az új menü, DECISIONS 202; sorrend: előbb a napi használat, DECISIONS 201; stratégia, DECISIONS 199 és 200)
 
 End goal: helyben telepíthető asztali app, ami egy YouTube videót végigvisz ötlettől kész MP4-ig, a user saját gépén és kulcsaival, a HyperFrames motorral és a teljes HyperFrames registry katalógussal (234 komponens, DECISIONS 130).
 
 Fázisok (PRD 13): 0 pipeline Node-ra (**kész**) · 1 Tauri váz, onboarding, config és kulcstár, LLM (**kész, PR #2**) · 2 teljes menet a UI-ban (**kész, 2026-10-06, PR a main felé, merge-ölve**) · 3 pilot (**kész, 2026-10-07, PR #5**) · 4 kiadás (README kész; a többi később).
+
+## Now (2026-12-07, Make thumbnails és a 429, DECISIONS 206)
+
+- **Mi történt 12:04-kor:** a Gemini képmodell minden hívásra HTTP 429-et adott, képenként 7 újrapróba, 7 perc 40 másodperc semmiért, és közben a forgatókönyv és a research ugyanarra a kulcsra várt. A napló alapján (21 darab 429 nyolc perc alatt, 45 és 60 másodperces várás után is) a Gemini kulcs ingyenes szintjén nincs képkvóta. Képekhez a kulcsra számlázást kell bekapcsolni a Google AI Studióban.
+- **Most:** a 429-et a válasz szövegéből olvassa az app (`readLimit`). Elfogyott kvóta: azonnal megáll, a 2. és 3. képet már nem kéri, mindhárom thumbnail ingyen készül a Brand színeivel, és egy mondat mondja, miért. Valódi sebességkorlát: legfeljebb 2 újrapróba, a thumbnail job összesen legfeljebb 60 másodpercet vár. Az 5xx marad a régi türelemmel.
+- **A thumbnail soha nem blokkolja a forgatókönyvet:** a képjob külön sávon fut (`gemini@... pictures`, `jobs.rs`).
+- **Minden fizetős hívás így működik:** Gemini hang, ElevenLabs, Google Cloud hang, HeyGen, Kie AI, és az AI szöveg lánc (kvóta esetén nincs 15 és 60 másodperces kör).
+- **Ellenőrizve:** `npm test` 783 jó, 0 hiba; `npm run check` 0 hiba; `cargo test` 53 jó; böngészős mock `?quota429=1`: a mondat 2 másodpercen belül, a Write script közben fut.
+- **Következő lépés:** Zoltán vagy bekapcsolja a számlázást a Gemini kulcson, vagy a Brand colours (ingyenes) modellt használja. Utána a 3. tétel: Night shift a jóváhagyott forgatókönyv kapuval.
 
 ## Now (2026-12-07, a következő lépés mindig látszik, DECISIONS 203 és 204, Phase 11 2. tétel kész)
 
