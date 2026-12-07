@@ -18,7 +18,7 @@ It reads IdeaToVideo's settings and Identities folder; only `editor.json` is its
 
 | Path | What it is |
 |---|---|
-| `app/src/` | The window (Svelte 5, TypeScript). `lib/api.ts` is the only door to the core. `lib/pages.ts` is the top menu and its pages, `lib/tabs.ts` the steps of a video. `lib/videoRun.ts` holds a video's stages (`runRecipeVideo`, `runRecordedVideo`), run by `lib/ProjectView.svelte` and by the Night shift (`lib/night.svelte.ts`). `lib/channels/ChannelStudio.svelte` is the start screen. `lib/HealthCheck.svelte` is the Health check, with `lib/VideoNeeds.svelte`. `lib/wizard/Demo.svelte` draws the wizards' small moving pictures. |
+| `app/src/` | The window (Svelte 5, TypeScript). `lib/api.ts` is the only door to the core. `lib/pages.ts` is the top menu and its pages, `lib/tabs.ts` the steps of a video. `lib/videoRun.ts` holds a video's stages (`runRecipeVideo`, `runRecordedVideo`), run by `lib/ProjectView.svelte` and by the Night shift (`lib/night.svelte.ts`). `lib/channels/ChannelStudio.svelte` is the recipe card (Identity, Recipe) and Today's single video and Week batch. `lib/HealthCheck.svelte` is the Health check, with `lib/VideoNeeds.svelte`. `lib/wizard/Demo.svelte` draws the wizards' small moving pictures. |
 | `app/src-tauri/src/` | The Rust core: `runner.rs` (whitelist of runner commands, starts Node, Stop, the check-in), `jobs.rs` (queue), `keys.rs` (OS keychain), `log.rs` (local log), `lib.rs` (Tauri commands). |
 | `runner/main.mjs` | The Node runner's entry: one command per process, JSON in on stdin, JSON lines out. Every command the UI can call is listed in `runner.rs` too. |
 | `runner/presets/<id>/` | A style preset: `preset.json` (tokens, 8 to 15 templates, shot rules), its own `pack/` when it draws its own. Contract in `runner/presets/index.mjs`. |
@@ -46,11 +46,22 @@ Stages, in order: Direction, Research (optional), Script, Voice with word timest
 locked recipe (`<identity>/recipe.json`): engine, preset, voice, avatar, music, length.
 
 On screen a script video has eight tabs: Research, Script, Voice and music, Scenes, Scene Timing (the code says `shots`, Shot map), Avatar, Preview, Your video.
-The Thumbnail is not one of them: it is on the Publishing menu, for any video, at any time. The top menu is Home, ONE Video, Identity, Wizards, Playlist,
-Publishing, Settings, on one row (Video Recording Editing is RecCut now, DECISIONS 184), and nothing hides behind a switch (DECISIONS 168, 169, 172, 173, 175). Home
-starts a video from a script; a recording is edited in RecCut (Home: Today's recording, Latest videos, A new recording,
-with "What did you record?"; menu Home, Identity, Publishing, Settings). Home's order: Today's video, Latest videos, The recipe, A new video, Week batch, Night shift. The dropdown before Home only switches the Identity; adding, duplicating, exporting and deleting one are on Identity, Manage Identity (DECISIONS 179). On Playlist the Keyword Research comes first and the Planner reads what it found (`<identity>/keyword-research.json`). Every import and export of the app is listed on Settings, Import & Export (`lib/transferList.ts`): a new import or export gets a row there. On screen the word is Identity, not channel: one Identity has 0 or 1
-YouTube channel. The Brand wizard is called Design on screen; the code still says `brand` and `channels`. The first page of Wizards is the YouTube Brand Channel Wizard, which prepares the channel itself: 13 questions, a kit to paste into YouTube (with Channel keywords), the Evergreen Traffic Card (DECISIONS 174). Its Keywords screen looks up every typed search in vidIQ (DECISIONS 183). vidIQ answers in Markdown tables; `readToolResult` in `runner/providers/research/vidiq.mjs` reads them, use it for any new vidIQ call. It is not the Design wizard.
+The Thumbnail is not one of them: it is on the Publishing menu, for any video, at any time. The top menu (DECISIONS 202), on one row,
+never a third level: the Identity switch, Today, Identity (a dropdown: Recipe, YouTube Channel, Voice and avatar, Footage, Manage Identity),
+Wizards (Design, Motion, Scenes), Playlist (Keyword Research, Playlist Planner, Create Playlist File), ONE Video, Publishing, Settings.
+Nothing hides behind a switch. Today (the code still says `home`) shows Today's video, Latest videos, the Night shift card, "Make a single
+video now" (the ad hoc video), Week batch, and one line "Edit a recording? Open RecCut." The recipe asks no Direction (recordings are RecCut,
+DECISIONS 184); Identity, Recipe holds the recipe and, folded, Comment calls and the Dictionary. Old page ids are mapped to their new place
+in one table, `OLD_PAGES` read through `placeOf` in `lib/pages.ts`: link to a page through `placeOf`, never to a hard coded menu. RecCut
+(Home: Today's recording, Latest videos, A new recording, with "What did you record?"; menu Home, Identity, Publishing, Settings) is unchanged.
+The switch before Today only switches the Identity; adding, duplicating, exporting and deleting one are on Identity, Manage Identity
+(DECISIONS 179). On Playlist the Keyword Research comes first and the Planner reads what it found (`<identity>/keyword-research.json`). Every
+import and export of the app is listed on Settings, Import & Export (`lib/transferList.ts`): a new import or export gets a row there. On
+screen the word is Identity, not channel: one Identity has 0 or 1 YouTube channel. The Brand wizard is called Design on screen; the code
+still says `brand` and `channels`. Identity, YouTube Channel holds the YouTube Brand Channel Wizard, which prepares the channel itself: 13
+questions, a kit to paste into YouTube (with Channel keywords), the Evergreen Traffic Card (DECISIONS 174). Its Keywords screen looks up
+every typed search in vidIQ (DECISIONS 183). vidIQ answers in Markdown tables; `readToolResult` in `runner/providers/research/vidiq.mjs`
+reads them, use it for any new vidIQ call. It is not the Design wizard.
 
 A preset is three things: a style sheet (JSON tokens, a PNG rendered by code), scene templates, shot rules. At runtime
 the LLM only outputs scene JSON that fills the templates; it is checked, repaired once, and otherwise filled by a rule.

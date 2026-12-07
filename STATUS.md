@@ -1,10 +1,19 @@
 # STATUS: IdeaToVideo
 
-Frissítve: 2026-12-07 (sorrend: előbb a napi használat, DECISIONS 201; stratégia: egy csatorna egy cél, a Playlist vezeti a napot, felhős render, forgatókönyv-jóváhagyás kapu; DECISIONS 199 és 200, Phase 11)
+Frissítve: 2026-12-07 (az új menü kész, DECISIONS 202; sorrend: előbb a napi használat, DECISIONS 201; stratégia: egy csatorna egy cél, a Playlist vezeti a napot, felhős render, forgatókönyv-jóváhagyás kapu; DECISIONS 199 és 200, Phase 11)
 
 End goal: helyben telepíthető asztali app, ami egy YouTube videót végigvisz ötlettől kész MP4-ig, a user saját gépén és kulcsaival, a HyperFrames motorral és a teljes HyperFrames registry katalógussal (234 komponens, DECISIONS 130).
 
 Fázisok (PRD 13): 0 pipeline Node-ra (**kész**) · 1 Tauri váz, onboarding, config és kulcstár, LLM (**kész, PR #2**) · 2 teljes menet a UI-ban (**kész, 2026-10-06, PR a main felé, merge-ölve**) · 3 pilot (**kész, 2026-10-07, PR #5**) · 4 kiadás (README kész; a többi később).
+
+## Now (2026-12-07, az új menü, DECISIONS 202, Phase 11 1. tétel kész)
+
+- **A menü egy sorban, legfeljebb két szinten:** Identity választó, Today, Identity (lenyíló: Recipe, YouTube Channel, Voice and avatar, Footage, Manage Identity), Wizards (Design, Motion, Scenes), Playlist (Keyword Research, Playlist Planner, Create Playlist File), ONE Video, Publishing, Settings. A ONE Video, a Publishing és a Settings nem változott.
+- **Today a Home helyén:** Today's video (hely maradt a 2. tétel egy sorának és egy gombjának), Latest videos, a Night shift kártya változatlanul, "Make a single video now" (az ad hoc videó), Week batch, és egy sor: "Edit a recording? Open RecCut." Recept nélküli Identity a Today-en "Set the recipe" kártyát lát, egy új Identity rögtön az Identity, Recipe oldalon nyílik.
+- **Hova került a régi:** Home recept kártya to Identity, Recipe. Wizards, CTA to Identity, Recipe, Comment calls (összecsukva). Identity, Dictionary to Identity, Recipe, Dictionary (összecsukva). Audio Voice és AI Avatar to egy oldal, Voice and avatar. YouTube Brand Channel Wizard és a csatorna mezők to Identity, YouTube Channel. Thumbnail photos to Publishing, Thumbnail. A Direction választás kikerült a receptből, csak a RecCut "What did you record?" kérdése maradt.
+- **Régi linkek:** egy táblázat (`OLD_PAGES`, `placeOf`, `app/src/lib/pages.ts`) visz minden régi oldal azonosítót az új helyére, teszttel. A 2. tétel következő gombjai is ezt használják.
+- **Mellékjavítás:** a `channels.test.mjs` és a `recorded.test.mjs` a main-en is elbukott (egy érték import a `channels.ts`-ben), most átmegy. `npm test` 762 jó, 0 hiba; `npm run check` 0 hiba.
+- **Következő lépés:** Phase 11, 2. tétel: Keyword Research to Playlist, a következő lépés mindig látszik (`reports/prompts/ITV-next-step-prompt.md`), külön sessionben.
 
 ## Now (2026-12-07, a sorrend, DECISIONS 201)
 

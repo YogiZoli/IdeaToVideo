@@ -435,7 +435,7 @@ daily use first, new builds later.
 
 | Item | What | Status |
 |---|---|---|
-| 1 | **Menu.** Identity is the main menu (Recipe, YouTube Channel, Voice and avatar, Footage, Manage Identity); Wizards keeps Design, Motion, Scenes; Home becomes Today (Today's video, latest videos, the Night shift card as it is); the recipe's Direction choice leaves, one line points to RecCut. Prompt: `reports/prompts/ITV-menu-prompt.md`. | todo |
+| 1 | **Menu.** Identity is the main menu (Recipe, YouTube Channel, Voice and avatar, Footage, Manage Identity); Wizards keeps Design, Motion, Scenes; Home becomes Today (Today's video, latest videos, the Night shift card as it is); the recipe's Direction choice leaves, one line points to RecCut. Prompt: `reports/prompts/ITV-menu-prompt.md`. Done 2026-12-07 (DECISIONS 202): old page ids land through `OLD_PAGES` and `placeOf` in `app/src/lib/pages.ts`. | done |
 | 2 | **The next step is always obvious, above all Keyword Research to Playlist.** Keyword Research, Planner, the created videos and Today's video lead the user by themselves: every page ends with one main next button and says where its result went; a first time guide; the ZG C2C case (22 prepared GoHighLevel videos with no script) must read as "next: write the script of lesson 1". Ad hoc single videos stay. Prompt: `reports/prompts/ITV-next-step-prompt.md`. | todo |
 | | **Pause: daily production runs by hand** on items 1 and 2 before anything below starts (DECISIONS 201). | |
 | 3 | **Night shift with the script approved gate.** The Night shift takes only videos whose script Zoltan approved; Shorts first. | later |
@@ -455,8 +455,9 @@ In the order he liked them. Each one starts only when he says so.
 
 ## Next step
 
-Phase 11, item 1: the new menu (`reports/prompts/ITV-menu-prompt.md`), then item 2: Keyword Research to Playlist,
-the next step always obvious (`reports/prompts/ITV-next-step-prompt.md`), each in its own session, merged into
-`main`, no PR. Then Zoltan uses the app every day by hand. Nothing new is built until that runs: the Night shift,
-cloud render (boat.dev or HeyGen), the Instagram features, lead magnets, the IG Profile Builder v2 and the music
-moods wait (DECISIONS 201; their prompts are ready in `reports/prompts/`). Phase 9 (macOS build on a Mac) stays open.
+Phase 11, item 2: Keyword Research to Playlist, the next step always obvious (`reports/prompts/ITV-next-step-prompt.md`),
+in its own session, merged into `main`, no PR. Item 1 left room for it: Today's video card has space for one line and one
+button, and every next button should link through `placeOf` in `app/src/lib/pages.ts`, so an old page id still lands right.
+Then Zoltan uses the app every day by hand. Nothing new is built until that runs: the Night shift, cloud render (boat.dev or
+HeyGen), the Instagram features, lead magnets, the IG Profile Builder v2 and the music moods wait (DECISIONS 201; their prompts
+are ready in `reports/prompts/`). Phase 9 (macOS build on a Mac) stays open.
