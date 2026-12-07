@@ -376,7 +376,7 @@
         {#if kit.hasCard}
           <p class="hint">This Identity already has a card: Save replaces it.{#if kit.kept && (kit.kept.keywords || kit.kept.playlists || kit.kept.videos)} Its research stays in the new card: {kit.kept.keywords} keywords, {kit.kept.playlists} playlists, {kit.kept.videos} video ideas.{/if}</p>
         {:else}
-          <p class="hint">Save keeps the card with this Identity. The Playlist Planner reads it, and you can see it in Identity, YouTube Channel & Audience.</p>
+          <p class="hint">Save keeps the card with this Identity. The Playlist Planner reads it, and you can see it in Identity, YouTube Channel.</p>
         {/if}
         <div class="row">
           <button type="button" disabled={busy} onclick={download}>Download as .md</button>

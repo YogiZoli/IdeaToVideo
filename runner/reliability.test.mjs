@@ -204,7 +204,7 @@ test("friendly: our own error types never show their name", () => {
 test("friendly: our own sentence stays, and a program's words inside it go", () => {
   const own = "The script is empty.";
   assert.equal(friendlyMessage(own), own);
-  const m = friendlyMessage("The CTA profile cannot be used: Expected property name in JSON at position 2 Open Wizards, CTA to fix it.");
+  const m = friendlyMessage("The CTA profile cannot be used: Expected property name in JSON at position 2 Open Identity, Recipe, Comment calls to fix it.");
   assert.match(m, /^The CTA profile cannot be used\./);
   assert.ok(!/JSON at position/.test(m));
   assert.ok(friendlyMessage("x".repeat(3000)).length < 600);

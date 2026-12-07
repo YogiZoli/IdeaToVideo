@@ -1,6 +1,6 @@
 <script lang="ts">
-  // The pages of the Playlist, Publishing, Wizards, Identity and Settings menus
-  // (pages.ts, DECISIONS 119, 168): every onboarding field, editable any time (PRD 5), one
+  // The pages of the Identity, Wizards, Playlist, Publishing and Settings menus
+  // (pages.ts, DECISIONS 119, 168, 202): every onboarding field, editable any time (PRD 5), one
   // page at a time, the menu's pages on the left. A page edits the App
   // (every Identity) or the active Identity (docs/identity.md 2). Each page
   // can re-run its part of the setup wizard. Keys save immediately; the rest
@@ -12,7 +12,8 @@
   import { cleanConfig, LLM_PROVIDERS, SERVICE_KEY_URLS } from "./catalog";
   import { STEPS, recommendStep } from "./steps";
   import PhotosPanel from "./PhotosPanel.svelte";
-  import { SETTINGS_PAGES, SUB_PAGES, MENU_NOTE, MENUS, menuOf, type PageId, type SubPage } from "./pages";
+  import { SETTINGS_PAGES, SUB_PAGES, MENU_NOTE, MENUS, menuOf, placeOf, type PageId, type SubPage } from "./pages";
+  import ChannelStudio from "./channels/ChannelStudio.svelte";
   import type { TabId } from "./tabs";
   import { identityFromConfig, roomForIdentity, copyName } from "./identity";
   import { planText, fullPlanText, PRODUCT } from "./edition";
@@ -52,7 +53,9 @@
   import { log, setScreen, changedPaths } from "./logger";
 
 
-  let { app, saved, startPage = "identity", goto, openVideoAt, thumbnailVideo = null, newIdentity = () => {} }: { app: AppState; saved: (s: AppState) => void; startPage?: PageId; goto: (page: PageId) => void; openVideoAt: (dir: string, tab: TabId) => void; thumbnailVideo?: string | null; newIdentity?: () => void } = $props();
+  // startSection: the part a link asked for (pages.ts placeOf), opened when it is folded.
+  // startEditing: a new Identity was just made, so its recipe opens at once (DECISIONS 187, 202)
+  let { app, saved, startPage = "identity", startSection = "", goto, openVideoAt, thumbnailVideo = null, newIdentity = () => {}, startEditing = false, edited = () => {} }: { app: AppState; saved: (s: AppState) => void; startPage?: PageId; startSection?: string; goto: (page: string) => void; openVideoAt: (dir: string, tab: TabId) => void; thumbnailVideo?: string | null; newIdentity?: () => void; startEditing?: boolean; edited?: () => void } = $props();
 
   // working copies: edits stay local until "Save settings". $state.snapshot,
   // not structuredClone: a reactive proxy cannot be cloned (DataCloneError).
@@ -71,6 +74,9 @@
   let message = $state("");
   let error = $state("");
   let pageId = $state<PageId>(untrack(() => startPage));
+  // the folded part that is open on Identity, Recipe: the one a link asked for, or the one whose
+  // wizard was just open, so closing the wizard comes back to it
+  let fold = $state(untrack(() => startSection));
   // the part of a big page on screen (pages.ts SUB_PAGES)
   let subId = $state("");
   const subs = $derived<SubPage[]>(SUB_PAGES[pageId] ?? []);
@@ -141,11 +147,13 @@
   }
   const page = $derived(SETTINGS_PAGES.find((p) => p.id === pageId)!);
   const menu = $derived(menuOf(pageId));
-  // a page of this menu opens here; one of another menu through the shell
-  function openPage(id: PageId) {
+  // a page of this menu opens here; one of another menu, an old page id or a part of a page
+  // through the shell, which knows where every link lands (pages.ts placeOf, DECISIONS 202)
+  function openPage(id: string) {
     message = "";
-    if (menuOf(id) === menu) {
-      pageId = id;
+    const p = placeOf(id);
+    if (p.page && !p.section && menuOf(p.page) === menu) {
+      pageId = p.page;
       subId = "";
     } else goto(id);
   }
@@ -155,7 +163,7 @@
     else subId = s.id;
   }
   // the page's save button and its "run setup again": only where that part has fields
-  const NO_SAVE: PageId[] = ["brandchannel", "look","dictionary", "motion", "cta", "footage", "scenes", "transfer", "plan", "research", "planner", "health", "courses", "thumbnail", "legal"];
+  const NO_SAVE: PageId[] = ["recipe", "look", "motion", "footage", "scenes", "transfer", "plan", "research", "planner", "health", "courses", "thumbnail", "legal"];
   const hasFields = $derived(!NO_SAVE.includes(pageId) && !(pageId === "connections" && sub !== "ai"));
 
   let dupName = $state(untrack(() => copyName(app.identity?.name ?? "", app.identities.map((i) => i.name))));
@@ -320,12 +328,12 @@
     {#if message}<p class="good">{message}</p>{/if}
     {#if error}<ErrorBox message={error} context={{ step: "settings", provider: config.llm.provider, model: config.llm.model }} />{/if}
 
-    {#if ["brandchannel", "look", "motion", "scenes", "cta"].includes(pageId)}
+    {#if ["look", "motion", "scenes"].includes(pageId)}
       <WizardMap current={pageId} goto={(id) => openPage(id)} />
     {/if}
 
-    {#if pageId === "brandchannel"}
-      <section class="card">
+    {#if pageId === "channel"}
+      <section class="card" id="sec-wizard">
         <h2>Prepare your YouTube channel</h2>
         <p class="hint">13 questions, one per screen, for this Identity. At the end you have name and handle ideas, the channel's texts, banner and logo image prompts and a checklist, all to copy, and your Evergreen Traffic Card for the Playlist Planner. It never changes anything on YouTube: you paste the texts in yourself. Your answers are kept, so you can stop and come back.</p>
         <div class="row"><button type="button" class="primary" disabled={busy} onclick={() => { message = ""; channelWizard = true; }}>Open YouTube Brand Channel Wizard</button></div>
@@ -443,27 +451,37 @@
       <p class="hint">Your look as a file, or a look from another design tool: <button type="button" class="link" onclick={() => openPage("transfer")}>Settings, Import & Export</button>.</p>
     {:else if pageId === "motion"}
       <MotionPage refresh={motionSaved} onopen={() => { message = ""; motionWizard = true; }} />
-    {:else if pageId === "cta"}
-      <CtaPage {app} refresh={ctaSaved} onopen={() => { message = ""; ctaWizard = true; }} goto={(id) => openPage(id)} />
     {:else if pageId === "scenes"}
       <ScenesPage refresh={scenesSaved} onopen={() => { message = ""; scenesWizard = true; }} goto={(id) => openPage(id)} />
     {:else if pageId === "photos"}
       <section class="card"><p class="hint">Your photos for the thumbnails of this Identity. IdeaToVideo uses the same photos.</p><PhotosPanel /></section>
     {:else if pageId === "footage"}
       <FootagePage {app} {sub} goto={(id) => openPage(id)} />
-    {:else if pageId === "dictionary"}
-      <DictionaryPage />
     {:else if pageId === "planner"}
       <PlaylistPlanner {app} goto={(id) => openPage(id)} />
     {:else if pageId === "research"}
       <KeywordResearch {app} goto={(id) => openPage(id)} />
     {:else if pageId === "channel"}
-      <p class="hint">New channel, or not sure what to write here? <button type="button" class="link" onclick={() => openPage("brandchannel")}>The YouTube Brand Channel Wizard</button> asks 13 questions and fills these fields for you.</p>
+      <p class="hint">The wizard above fills these fields for you. Or write them yourself, then Save settings.</p>
       <TrafficCard bind:config />
+    {:else if pageId === "recipe"}
+      <!-- Identity, Recipe (DECISIONS 202): the recipe, then folded what every video of it also
+           uses: the comment calls (was Wizards, CTA) and the words (was Identity, Dictionary) -->
+      <ChannelStudio {app} saved={(s) => { saved(s); reset(s); }} openProject={() => {}} goto={(id) => openPage(id)} part="recipe" {startEditing} {edited} />
+      <details class="card fold" id="sec-cta" open={fold === "cta"}>
+        <summary><b>Comment calls</b> <span class="hint">the keyword viewers comment, and who says it, in every script of this Identity</span></summary>
+        <div class="foldbody">
+          <CtaPage {app} refresh={ctaSaved} onopen={() => { message = ""; fold = "cta"; ctaWizard = true; }} goto={(id) => openPage(id)} />
+        </div>
+      </details>
+      <details class="card fold" id="sec-dictionary" open={fold === "dictionary"}>
+        <summary><b>Words</b> <span class="hint">spellings, banned words and words never to mix up, which every script follows</span></summary>
+        <div class="foldbody"><DictionaryPage /></div>
+      </details>
     {/if}
 
     {#each STEPS.filter((s) => page.scope === "identity" && page.steps.includes(s.id) && s.id !== "brand" && s.id !== "vidiq") as s (s.id)}
-      <section class="card">
+      <section class="card" id="sec-{s.id}">
         <div class="head">
           <h2>{s.id === "name" ? "Name" : s.title}</h2>
           {#if s.id === "audience" || s.id === "brandVoice" || s.id === "profile"}
@@ -544,5 +562,8 @@
   .brandtext p { margin: 0 0 8px; }
   .own { margin-top: 14px; font-weight: 600; }
   .field { display: grid; gap: 4px; margin-bottom: 12px; }
+  .fold summary { cursor: pointer; }
+  .fold .hint { margin: 0; }
+  .foldbody { display: grid; gap: 16px; margin-top: 14px; }
   .link { border: none; background: none; padding: 0; color: var(--primary); text-decoration: underline; cursor: pointer; font-size: inherit; font-family: inherit; min-height: 0; }
 </style>

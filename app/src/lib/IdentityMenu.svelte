@@ -1,5 +1,5 @@
 <script lang="ts">
-  // The Identity switch, on the right of the top bar (DECISIONS 179, 187): the active Identity's name,
+  // The Identity switch, first in the top bar right after the logo (DECISIONS 179, 187, 202): the active Identity's name,
   // cut with an ellipsis at a fixed width, in full in the tooltip and in the open list. Open: every
   // Identity, and New Identity at the bottom. Duplicating, exporting and deleting one are on
   // Identity, Manage Identity.
@@ -51,7 +51,7 @@
   .current { display: flex; gap: 6px; align-items: center; width: 100%; border: 1px solid var(--border); background: var(--background); padding: 5px 10px; border-radius: 8px; overflow: hidden; }
   .name { flex: 1; min-width: 0; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: left; }
   .caret { flex: none; font-size: 11px; color: var(--muted-foreground); }
-  .pop { position: absolute; z-index: 20; top: calc(100% + 6px); right: 0; width: max-content; min-width: 260px; max-width: min(480px, 90vw); display: grid; gap: 2px; padding: 6px; background: var(--surface); border: 1px solid var(--border); border-radius: 10px; box-shadow: 0 8px 24px rgb(0 0 0 / 0.12); }
+  .pop { position: absolute; z-index: 20; top: calc(100% + 6px); left: 0; width: max-content; min-width: 260px; max-width: min(480px, 90vw); display: grid; gap: 2px; padding: 6px; background: var(--surface); border: 1px solid var(--border); border-radius: 10px; box-shadow: 0 8px 24px rgb(0 0 0 / 0.12); }
   .item { display: flex; justify-content: space-between; gap: 12px; width: 100%; text-align: left; border: none; background: none; padding: 7px 10px; border-radius: 6px; }
   .full { overflow-wrap: anywhere; }
   .handle { flex: none; font-size: 12px; color: var(--muted-foreground); }

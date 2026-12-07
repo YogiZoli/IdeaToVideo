@@ -1,6 +1,6 @@
 <script lang="ts">
   // VideoCalls: gate 1's comment calls for one ONE Video (docs/wizards/cta.md).
-  // By default the Identity's (Wizards, CTA); "Change for this
+  // By default the Identity's (Identity, Recipe, Comment calls); "Change for this
   // video" sets this video's own, which goes into the next Write script.
   // `own` is null while the Identity's calls apply. A new video starts from
   // the previous video's choice ("previously selected", cta-last.json).
@@ -129,7 +129,7 @@
     {:else}
       <span class="hint">none</span>
     {/each}
-    <span class="hint">{previous ? "previously selected" : own ? "for this video" : "from Wizards, CTA"}</span>
+    <span class="hint">{previous ? "previously selected" : own ? "for this video" : "from Identity, Recipe, Comment calls"}</span>
     <span class="spacer"></span>
     {#if !editing}
       <button type="button" class="ghost" {disabled} onclick={edit}>Change for this video</button>
@@ -146,10 +146,10 @@
             <b>{w.label}</b>
             {#if w.id === "upload"}
               {#if can.upload}<span class="hint">For {segList("upload")}. The others: the narrator.</span>
-              {:else}<span class="hint">No uploaded clip for these keywords yet. <button type="button" class="link" onclick={() => openPage?.("cta")}>Add one in Wizards, CTA</button></span>{/if}
+              {:else}<span class="hint">No uploaded clip for these keywords yet. <button type="button" class="link" onclick={() => openPage?.("cta")}>Add one in Identity, Recipe, Comment calls</button></span>{/if}
             {:else if w.id === "heygen-new"}
               {#if !hasKey}<span class="hint">You have not added a HeyGen key yet. <button type="button" class="link" onclick={() => openPage?.("connections")}>Add it here</button></span>
-              {:else if !canHeygen}<span class="hint">Pick your HeyGen avatar first. <button type="button" class="link" onclick={() => openPage?.("avatar")}>Identity, AI Avatar</button></span>
+              {:else if !canHeygen}<span class="hint">Pick your HeyGen avatar first. <button type="button" class="link" onclick={() => openPage?.("avatar")}>Identity, Voice and avatar</button></span>
               {:else}<span class="hint">Made with your key before the script is written, {price} a clip. Uses HeyGen credits. An uploaded clip is never replaced.</span>{/if}
             {:else if w.id === "previous"}
               {#if !hasKey}<span class="hint">Needs your HeyGen key. <button type="button" class="link" onclick={() => openPage?.("connections")}>Add it here</button></span>
@@ -161,7 +161,7 @@
           </span>
         </label>
       {/each}
-      {#if !who}<p class="hint">Nothing chosen yet: {own ? "this video's calls" : "the Identity's settings in Wizards, CTA"} apply.</p>{/if}
+      {#if !who}<p class="hint">Nothing chosen yet: {own ? "this video's calls" : "the Identity's settings in Identity, Recipe, Comment calls"} apply.</p>{/if}
     </fieldset>
   {/if}
   {#if used && JSON.stringify(used.map((c) => `${c.slot}${c.keyword}`)) !== JSON.stringify(SLOT_IDS.filter((s) => current.slots[s]).map((s) => `${s}${current.slots[s]}`))}

@@ -91,7 +91,7 @@
     <div class="way">
       <b>1. Your HeyGen avatar speaks this video's voice</b>
       <span class="hint">Engine Avatar III. {cost ? `At most ${cost.usd.toFixed(2)} USD for ${Math.round(cost.seconds)} s.` : "The price shows after the cuts."} Nothing is spent until you press the button.</span>
-      {#if !hasHeygen}<span class="stop">Needs your HeyGen key on Settings, Connections.</span>{:else if !lookId}<span class="stop">This Identity has no HeyGen avatar yet. Choose one on Identity, AI Avatar in IdeaToVideo.</span>{/if}
+      {#if !hasHeygen}<span class="stop">Needs your HeyGen key on Settings, Connections.</span>{:else if !lookId}<span class="stop">This Identity has no HeyGen avatar yet. Choose one on Identity, Voice and avatar in IdeaToVideo.</span>{/if}
       <button type="button" class="primary" disabled={!!busy || !cost || !hasHeygen || !lookId} onclick={makePaid}>{cost ? `Make it at HeyGen, at most ${cost.usd.toFixed(2)} USD` : "Make it at HeyGen"}</button>
     </div>
     <div class="way">

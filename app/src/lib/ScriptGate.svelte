@@ -118,7 +118,7 @@
     }
   }
 
-  // "Generate with HeyGen" (Wizards, CTA; D5, DECISIONS 119): a keyword of
+  // "Generate with HeyGen" (Identity, Recipe, Comment calls; D5, DECISIONS 119): a keyword of
   // this script without a clip yet gets it now, before the script, so the
   // script leaves that call to the clip. Asked first, with the price; no or
   // an error: the narrator says it this time.

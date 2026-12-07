@@ -1,15 +1,16 @@
 <script lang="ts">
-  // The start screen (docs/BUILD_PLAN.md, phases 1 and 3). The active Identity's locked
-  // recipe says how. Three choices, each starting from the recipe: the direction,
-  // the text (empty for a topic, else a finished script or notes), and research. A
+  // The start screen (docs/BUILD_PLAN.md, phases 1 and 3), in two parts (DECISIONS 202):
+  // part "recipe" is Identity, Recipe (the recipe and its editor), part "today" is on Today
+  // (a single video now, the week batch). The active Identity's locked recipe says how; a video
+  // from a script is the only direction here, recordings are RecCut (DECISIONS 184). Two
+  // choices, each starting from the recipe: the text (empty for a topic, else a finished
+  // script or notes), and research. A
   // new video opens with its run already going (ProjectView recipeRun) and stops at
   // the brief, if there is one, then at the existing Preview step: approve, render,
   // Publishing Card, Thumbnail, publishing app. The week batch works with the same
   // choices, and queues what it writes.
   import { onDestroy, untrack } from "svelte";
   import { revealItemInDir } from "@tauri-apps/plugin-opener";
-  import { open as pickFile } from "@tauri-apps/plugin-dialog";
-  import { filesMissing } from "./recorded";
   import ErrorBox from "../ErrorBox.svelte";
   import Progress from "../Progress.svelte";
   import { running, startWork } from "../work.svelte";
@@ -17,13 +18,14 @@
   import type { AppState } from "../api";
   import { runner, errorText, onProgress, saveSettings } from "../api";
   import { llmFor, aiWithKey } from "../llm";
+  import { LANGUAGES } from "../catalog";
   import { setScreen, log } from "../logger";
   import { SHORT_SECONDS, blocker, costLine, recipeLines, recipeSide, RECIPE_HELP, type ChannelState, type Direction, type Recipe, type TextKind } from "./channels";
 
   // startEditing: a new Identity was just made, so its recipe opens at once (DECISIONS 187)
-  let { app, saved, openProject, goto, only = "script", startEditing = false, edited = () => {} }: { app: AppState; saved: (s: AppState) => void; openProject: (dir: string) => void; goto: (page: "connections") => void; only?: Direction; startEditing?: boolean; edited?: () => void } = $props();
+  let { app, saved, openProject, goto, part = "today", startEditing = false, edited = () => {} }: { app: AppState; saved: (s: AppState) => void; openProject: (dir: string) => void; goto: (page: string) => void; part?: "recipe" | "today"; startEditing?: boolean; edited?: () => void } = $props();
 
-  setScreen(untrack(() => only) === "script" ? "home" : "edit");
+  setScreen(untrack(() => part) === "recipe" ? "identity/recipe" : "home");
   startWork();
 
   let st = $state<ChannelState | null>(null);
@@ -32,8 +34,13 @@
   // once: a new Identity's recipe opens, also when it was copied with a recipe
   let wantEdit = untrack(() => startEditing);
   if (wantEdit) untrack(() => edited)();
-  // Home makes a video from a script, the Edit menu from a recording (DECISIONS 172)
-  const direction = $derived<Direction>(only);
+  // IdeaToVideo makes a video from a script; a recording is edited in RecCut (DECISIONS 184)
+  const direction: Direction = "script";
+  // the recipe is changed on Identity, Recipe; from Today a link goes there (DECISIONS 202)
+  function changeRecipe() {
+    if (part === "recipe") editing = true;
+    else goto("recipe");
+  }
   let topic = $state("");
   let text = $state("");
   let kind = $state<TextKind>("notes");
@@ -60,7 +67,7 @@
     error = "";
     try {
       st = await runner<ChannelState>("channel-state", { projectsDir: app.projectsDir, identity: app.identity });
-      editing = !st.saved || wantEdit;
+      editing = part === "recipe" && (!st.saved || wantEdit);
       // the recipe's defaults; one video can change them here
       kind = st.recipe.start?.text ?? "notes";
       research = st.recipe.start?.research === true;
@@ -99,35 +106,6 @@
       log("channel_video", { mode, research: researching, preset: side?.preset });
       topic = "";
       text = "";
-      openProject(r.dir);
-    } catch (e) {
-      error = errorText(e);
-    } finally {
-      starting = false;
-    }
-  }
-
-  // ---- a recording: its files in, the edited video out -------------------------------
-  let files = $state<Record<string, string>>({});
-  let recTitle = $state("");
-  const card = $derived(st?.presets.find((p) => p.id === side?.preset));
-  const missing = $derived(direction === "recorded" && side ? filesMissing(side.preset, files) : null);
-  const VIDEO = [{ name: "Video", extensions: ["mp4", "mov", "m4v", "mkv", "webm", "avi"] }];
-  async function pick(slot: string) {
-    const f = await pickFile({ multiple: false, directory: false, filters: VIDEO });
-    if (typeof f === "string") files = { ...files, [slot]: f };
-  }
-  const nameOf = (f: string) => f.split(/[\\/]/).pop();
-  async function makeRecorded() {
-    if (!st || missing || starting) return;
-    starting = true;
-    error = "";
-    try {
-      const r = await runner<{ id: string; dir: string }>("recorded-video-new", { projectsDir: app.projectsDir, identity: app.identity?.id, language, files, title: recTitle });
-      await runner("autopilot-mark", { projectDir: r.dir, on: true });
-      log("recorded_video", { preset: side?.preset, files: Object.keys(files) });
-      files = {};
-      recTitle = "";
       openProject(r.dir);
     } catch (e) {
       error = errorText(e);
@@ -181,26 +159,25 @@
   }
 </script>
 
-<div class="studio">
+<div class="studio" class:inpage={part === "recipe"}>
   {#if error}<ErrorBox message={error} context={{ step: "channel" }} />{/if}
 
   {#if !st}
     {#if !error}<p class="hint">Loading...</p>{/if}
   {:else if editing}
     <RecipeEditor {app} state={st} {direction} done={locked} cancel={st.saved ? () => { editing = false; wantEdit = false; } : undefined} />
-  {:else}
-    {#if direction === "script"}
+  {:else if part === "recipe"}
     <section class="card recipe">
       <div class="head">
         <div>
           <h2>The recipe of {app.identity?.name}</h2>
           <p class="hint">How every video of this Identity is made. You can change any of these.</p>
         </div>
-        <button type="button" class="primary change" onclick={() => (editing = true)}>Change the recipe</button>
+        <button type="button" class="primary change" onclick={changeRecipe}>Change the recipe</button>
       </div>
       <div class="lines">
-        {#each recipeLines(side ?? st.recipe, st.presets, st.freeVoices).filter((l) => l.label !== "Engine") as l (l.label)}
-          <button type="button" class="line" title="Change the recipe" onclick={() => (editing = true)}>
+        {#each recipeLines(side ?? st.recipe, st.presets, st.freeVoices, (c) => LANGUAGES.find((l) => l.code === c)?.label ?? c).filter((l) => l.label !== "Engine") as l (l.label)}
+          <button type="button" class="line" title="Change the recipe" onclick={changeRecipe}>
             <span class="what-label">{l.label}</span>
             <b>{l.value}</b>
             <span class="what-help">{RECIPE_HELP[l.label] ?? ""}</span>
@@ -209,38 +186,22 @@
       </div>
       <p class="hint">{costLine(side ?? st.recipe, aiProvider)}</p>
     </section>
-    {/if}
-
     {#if !side}
       <section class="card direction">
-        <p class="stop">This Identity has no voice for a script video yet. <button type="button" class="link" onclick={() => (editing = true)}>Change its recipe</button>, choose Script to video, and lock it once.</p>
+        <p class="stop">This recipe has no voice yet. <button type="button" class="link" onclick={changeRecipe}>Change the recipe</button>, choose a voice, and lock it once.</p>
       </section>
     {/if}
-
-    {#if direction === "recorded"}
-      <section class="card make">
-        <h2>Your recording</h2>
-        <p class="hint">Words, cuts and render all happen on this computer. Your files are read, never changed.</p>
-        <p class="kind"><span>Kind of recording: <b>{card?.label ?? side?.preset}</b></span> <button type="button" onclick={() => (editing = true)}>Change the kind</button></p>
-        <div class="slots">
-          {#each card?.recorded?.slots ?? [] as s (s.id)}
-            <div class="slot">
-              <div class="what"><b>{s.label}</b><span class="hint">{files[s.id] ? nameOf(files[s.id]) : s.hint}</span></div>
-              {#if files[s.id]}<button type="button" class="ghost" onclick={() => { const { [s.id]: _, ...rest } = files; files = rest; }}>Remove</button>{/if}
-              <button type="button" onclick={() => pick(s.id)}>{files[s.id] ? "Change" : "Choose a file"}</button>
-            </div>
-          {/each}
-        </div>
-        <input bind:value={recTitle} aria-label="Working title" placeholder="Working title (optional)" />
-        <p class="hint">What you type here stays. Empty: the file's name, and with an AI key the AI gives it a title from what you said.</p>
-        <div class="actions">
-          <span class="hint">{missing ?? "It stops at the preview for your approval. Nothing is ever published by itself."}</span>
-          <button type="button" class="primary big" disabled={starting || !!missing} onclick={makeRecorded}>{starting ? "Starting..." : "Edit the recording"}</button>
-        </div>
-      </section>
-    {:else if side}
+    {#if st.recipe.music.on && st.recipe.music.source === "own" && st.musicDir}
+      <p class="hint">Your music: <button type="button" class="link" onclick={() => revealItemInDir(st!.musicDir!)}>open this Identity's music folder</button></p>
+    {/if}
+  {:else if !st.saved || !side}
+    <!-- Today without a usable recipe: TodayVideo on top already leads to it; here one line -->
     <section class="card make">
-      <h2>A new video</h2>
+      <p class="stop">{st.saved ? "This recipe has no voice yet." : "This Identity has no recipe yet."} Every video starts from it. <button type="button" class="link" onclick={changeRecipe}>Identity, Recipe</button></p>
+    </section>
+  {:else}
+    <details class="card make" id="sec-single" open={hasText || !!topic.trim()}>
+      <summary><b>Make a single video now</b> <span class="hint">an ad hoc video, outside the playlist, with this Identity's recipe</span></summary>
       <label class="field" for="stopic">Topic or idea</label>
       <input id="stopic" bind:value={topic} placeholder={hasText ? "Optional: the title, or leave it to the AI" : "What is the video about? One sentence is enough."} />
       <label class="field" for="stext">Text <span class="hint">(optional)</span></label>
@@ -270,17 +231,15 @@
         <span class="hint">It stops at the preview for your approval. Nothing is ever published by itself.</span>
         <button type="button" class="primary big" disabled={starting || (!topic.trim() && !hasText)} onclick={makeVideo}>{starting ? "Starting..." : "Make the video"}</button>
       </div>
-    </section>
-    {/if}
+    </details>
 
-    {#if direction === "script" && side}
-    <details class="card batch" open={!!st.queue.length || batching}>
+    <details class="card batch" id="sec-batch" open={!!st.queue.length || batching}>
       <summary><b>Week batch</b> <span class="hint">several videos in one run{st.queue.length ? `, ${st.queue.length} queued` : ""}</span></summary>
       <div class="head">
         <h2>Week batch</h2>
         <button type="button" disabled={batching || !(app.keys[aiProvider] || pasted.trim())} onclick={weekBatch}>{batching ? "Working..." : pasted.trim() ? "Make them all" : `Write ${st.week} scripts`}</button>
       </div>
-      <p class="hint">{st.week} video ideas and their scripts for this Identity, or one video per text you paste, in one run, then queued here. No voice, no render, nothing published. It follows your choices above: {pasted.trim() ? (kind === "finished" ? "finished scripts" : "notes") : "topics"}, research {research ? "on, so each stops at its brief for your click" : "off"}.{app.keys[aiProvider] ? "" : " Needs your AI key, except for finished scripts."}</p>
+      <p class="hint">{st.week} video ideas and their scripts for this Identity, or one video per text you paste, in one run, then queued here. No voice, no render, nothing published. It follows the choices of Make a single video now: {pasted.trim() ? (kind === "finished" ? "finished scripts" : "notes") : "topics"}, research {research ? "on, so each stops at its brief for your click" : "off"}.{app.keys[aiProvider] ? "" : " Needs your AI key, except for finished scripts."}</p>
       <input bind:value={theme} disabled={batching || !!pasted.trim()} aria-label="Theme of the week" placeholder="This week's theme (optional)" />
       <textarea rows="3" bind:value={pasted} disabled={batching} aria-label="Pasted texts" placeholder="Or paste up to 7 texts here, with a line of --- between them."></textarea>
       {#if batchStep}<p class="busy" role="status">{batchStep}</p>{/if}
@@ -298,16 +257,13 @@
         </ol>
       {/if}
     </details>
-    {/if}
-
-    {#if st.recipe.music.on && st.recipe.music.source === "own" && st.musicDir}
-      <p class="hint">Your music: <button type="button" class="link" onclick={() => revealItemInDir(st!.musicDir!)}>open this Identity's music folder</button></p>
-    {/if}
   {/if}
 </div>
 
 <style>
   .studio { display: grid; gap: 16px; padding: 16px 24px 24px; max-width: 900px; margin: 0 auto; }
+  /* on Identity, Recipe the page around it has its own width and padding */
+  .studio.inpage { padding: 0; max-width: none; margin: 0; }
   .head { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
   details summary { cursor: pointer; }
   details .head { margin-top: 12px; }
@@ -321,17 +277,15 @@
   .line b { font-size: 15px; overflow-wrap: anywhere; }
   .what-label { font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted-foreground); }
   .what-help { font-size: 12px; font-weight: 400; color: var(--muted-foreground); }
-  .kind { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin: 8px 0 0; padding-top: 8px; font-size: 14px; }
-  textarea, .batch input, .make > input { width: 100%; box-sizing: border-box; }
+  textarea, .batch input, .make input:not([type]) { width: 100%; box-sizing: border-box; }
   .batch textarea { margin-top: 8px; }
   .make { display: grid; gap: 6px; }
+  details.make[open] summary { margin-bottom: 8px; }
   .field { font-size: 14px; font-weight: 600; margin-top: 4px; }
   .field .hint { font-weight: 400; }
   .opts { display: flex; flex-wrap: wrap; gap: 6px 18px; font-size: 14px; }
   .opts label, .research { display: flex; gap: 8px; align-items: center; font-size: 14px; }
   .research { font-weight: 600; margin-top: 6px; }
-  .slots { display: grid; gap: 8px; margin: 10px 0; }
-  .slot { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 8px; align-items: center; padding: 8px 0; border-top: 1px solid var(--border); }
   .actions { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-top: 10px; }
   .big { font-size: 16px; padding: 10px 22px; white-space: nowrap; }
   .hint { font-size: 13px; color: var(--muted-foreground); margin: 6px 0 0; }

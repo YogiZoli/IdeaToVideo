@@ -1,6 +1,6 @@
 // topbar.test.mjs: the top bar with a 60 character Identity name (FIX_PLAN 2026-11-19, item 1,
 // DECISIONS 187). The built window (app/build) runs in the render browser with the mock core; at
-// 1280, 1440 and 1920 px wide every menu item must be the element under its own centre (nothing
+// 900 (the smallest window), 1100, 1280, 1440 and 1920 px wide every menu item must be the element under its own centre (nothing
 // covers it), a click on it must make it the active one, and the Identity switch must stay inside
 // the bar. Skipped when there is no app/build (run `npm run build` in app/ first) or no browser.
 import { test } from "node:test";
@@ -47,7 +47,7 @@ test("the top bar: a 60 character Identity name covers no menu item", { skip, ti
   const port = server.address().port;
   const b = await puppeteer.launch({ executablePath: browser.path, headless: true, args: ["--no-sandbox"] });
   try {
-    for (const width of [1280, 1440, 1920]) {
+    for (const width of [900, 1100, 1280, 1440, 1920]) {
       const page = await b.newPage();
       await page.setViewport({ width, height: 800 });
       await page.goto(`http://127.0.0.1:${port}/?longname=1`, { waitUntil: "networkidle0" });
@@ -65,15 +65,22 @@ test("the top bar: a 60 character Identity name covers no menu item", { skip, ti
         assert.ok(hit.ok, `${id} is not covered at ${width} px`);
         assert.ok(hit.right <= hit.w, `${id} is inside the window at ${width} px`);
         await page.click(`nav.brandbar .menuitem[data-menu="${id}"]`);
+        // Identity opens as a short list of its pages (DECISIONS 202): pick its first one
+        if (await page.$eval(`nav.brandbar .menuitem[data-menu="${id}"]`, (el) => el.getAttribute("aria-haspopup") === "menu")) {
+          await page.waitForSelector(".droplist button", { timeout: 5000 });
+          await page.click(".droplist button");
+        }
         await page.waitForFunction((m) => document.querySelector(`nav.brandbar .menuitem[data-menu="${m}"]`)?.classList.contains("active"), { timeout: 5000 }, id);
       }
       const bar = await page.$eval("nav.brandbar", (nav) => {
         const menus = [...nav.querySelectorAll(".menuitem")].map((e) => e.getBoundingClientRect());
         const ident = nav.querySelector(".menu").getBoundingClientRect();
+        const first = menus[0];
         const last = menus[menus.length - 1];
-        return { gap: ident.left - last.right, identRight: ident.right, w: window.innerWidth, overflow: nav.scrollWidth > nav.clientWidth + 1 };
+        return { gap: first.left - ident.right, identRight: ident.right, lastRight: last.right, w: window.innerWidth, overflow: nav.scrollWidth > nav.clientWidth + 1 };
       });
-      assert.ok(bar.gap >= 0, `the Identity switch starts after the last menu item at ${width} px (gap ${bar.gap})`);
+      assert.ok(bar.gap >= 0, `the Identity switch ends before the first menu item at ${width} px (gap ${bar.gap}, DECISIONS 202)`);
+      assert.ok(bar.lastRight <= bar.w, `the last menu item is inside the window at ${width} px`);
       assert.ok(bar.identRight <= bar.w, `the Identity switch is inside the window at ${width} px`);
       assert.equal(bar.overflow, false, `the bar does not overflow at ${width} px`);
       await page.close();

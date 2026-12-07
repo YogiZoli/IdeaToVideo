@@ -279,7 +279,7 @@ function loadCtaChecked(identityDir) {
   try {
     return identityDir ? loadCta(identityDir) : null;
   } catch (e) {
-    throw new Error(`The CTA profile cannot be used: ${e.message} Open Wizards, CTA to fix it.`);
+    throw new Error(`The CTA profile cannot be used: ${e.message} Open Identity, Recipe, Comment calls to fix it.`);
   }
 }
 // scene types turned off: the Scenes profile, and an old Motion profile's list

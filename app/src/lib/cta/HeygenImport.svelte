@@ -1,7 +1,7 @@
 <script lang="ts">
   // HeygenImport: a video already in the user's HeyGen account becomes the
   // segment of one comment keyword (DECISIONS 101): reading and downloading
-  // costs nothing. On Wizards, CTA, next to the clips it makes (DECISIONS 168).
+  // costs nothing. On Identity, Recipe, Comment calls, next to the clips it makes (DECISIONS 168).
   import { onMount, untrack } from "svelte";
   import { convertFileSrc } from "@tauri-apps/api/core";
   import type { AppState, CtaKeyword, CtaSegment } from "../api";
@@ -95,7 +95,7 @@
       <label class="field"><span>What does it say? (optional, for the captions)</span><textarea rows="3" maxlength={TEXT_MAX} bind:value={said} placeholder={`Comment ${keyword} below and ...`}></textarea></label>
       <div class="row"><button type="button" class="primary" disabled={!!busy || !picked} onclick={importIt}>Import as {keyword}</button></div>
     {:else}
-      <p class="hint">{search.trim() ? "No finished video with this title." : "HeyGen listed no finished videos for this key. Download your clip in HeyGen and upload it on Wizards, CTA."}</p>
+      <p class="hint">{search.trim() ? "No finished video with this title." : "HeyGen listed no finished videos for this key. Download your clip in HeyGen and upload it on Identity, Recipe, Comment calls."}</p>
     {/if}
   {/if}
   {#if busy}<p class="busy">{busy}</p>{/if}

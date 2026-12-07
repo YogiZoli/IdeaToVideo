@@ -35,7 +35,7 @@
   import { runRecipeVideo, runRecordedVideo, scriptOrOffline as scriptOrOfflineStep, addMusic as addMusicStep, stoppedByUser, type RunCtx, type RunEnd } from "./videoRun";
 
   // saved: new settings from a tab (the AI of a step, StepModel)
-  let { app, dir: dirProp, startTab = null, back, saved, openPage, openThumbnail }: { app: AppState; dir: string; startTab?: TabId | null; back: () => void; saved: (s: AppState) => void; openPage?: (page: PageId) => void; openThumbnail?: (dir: string) => void } = $props();
+  let { app, dir: dirProp, startTab = null, back, saved, openPage, openThumbnail }: { app: AppState; dir: string; startTab?: TabId | null; back: () => void; saved: (s: AppState) => void; openPage?: (page: string) => void; openThumbnail?: (dir: string) => void } = $props();
   // The project this view was opened for, fixed: a long job (an avatar, a
   // render) keeps writing to it even if the user opens Settings meanwhile.
   const dir = untrack(() => dirProp);

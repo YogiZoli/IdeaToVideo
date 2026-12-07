@@ -8,10 +8,9 @@
   import type { AppState } from "./api";
   import { runner, errorText } from "./api";
   import { LLM_PROVIDERS } from "./catalog";
-  import type { PageId } from "./pages";
   import VideoNeeds from "./VideoNeeds.svelte";
 
-  let { app, goto }: { app: AppState; goto: (page: PageId) => void } = $props();
+  let { app, goto }: { app: AppState; goto: (page: string) => void } = $props();
 
   type Item = { id: string; label: string; state: "ok" | "note" | "fix"; detail?: string; fix?: string };
   let items = $state<Item[] | null>(null);

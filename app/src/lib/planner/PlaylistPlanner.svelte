@@ -152,7 +152,7 @@
   {#if card}
     <p class="good">From the Traffic Card of {app.identity?.name}: {card.keywords.length} keywords, {card.playlists.length} playlist ideas.</p>
   {:else}
-    <p class="hint">No Traffic Card kept for {app.identity?.name}. <button type="button" class="link" onclick={() => goto("channel")}>Import it on Identity, YouTube Channel & Audience</button>, or check these three. What your Identity already says is filled in.</p>
+    <p class="hint">No Traffic Card kept for {app.identity?.name}. <button type="button" class="link" onclick={() => goto("channel")}>Import it on Identity, YouTube Channel</button>, or check these three. What your Identity already says is filled in.</p>
   {/if}
   <div class="grid">
     <label>Audience <input bind:value={answers.audience} placeholder={card?.audience || "Who the videos are for"} /></label>

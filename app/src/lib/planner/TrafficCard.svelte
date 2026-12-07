@@ -1,5 +1,5 @@
 <script lang="ts">
-  // The Evergreen Traffic Card on Identity, YouTube Channel & Audience
+  // The Evergreen Traffic Card on Identity, YouTube Channel
   // (DECISIONS 127). The .md from the Brand Channel Wizard, as a file or
   // pasted: kept with the Identity as it came, and its values offered for the
   // fields this page already has (name, audience, topic and promise,

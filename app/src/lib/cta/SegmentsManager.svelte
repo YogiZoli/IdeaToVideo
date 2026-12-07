@@ -175,7 +175,7 @@
         </div>
         <div class="way">
           <b>B. Make it with HeyGen</b>
-          <span class="hint">{!lookId ? "Choose an avatar in Identity, AI Avatar first." : "Your narrator voice reads this sentence, HeyGen makes a full-frame avatar video on it. Uses HeyGen credits."}</span>
+          <span class="hint">{!lookId ? "Choose an avatar in Identity, Voice and avatar first." : "Your narrator voice reads this sentence, HeyGen makes a full-frame avatar video on it. Uses HeyGen credits."}</span>
           <label class="field"><span>The sentence your avatar says</span><textarea rows="4" maxlength={TEXT_MAX} bind:value={text}></textarea><span class="hint">{text.length} / {TEXT_MAX} characters</span></label>
           <div class="row"><button type="button" disabled={!!busy || !lookId || !narrator || !text.trim()} onclick={makeWithHeygen}>Make it with HeyGen</button></div>
         </div>

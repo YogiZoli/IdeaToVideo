@@ -267,7 +267,7 @@ export async function makeAvatarBubble({ projectDir, apiKey, lookId, approved = 
   const cost = avatarCost(kept);
   try {
     if (!apiKey) throw new Error("There is no HeyGen key. Add it on Settings, Connections.");
-    if (!lookId) throw new Error("This Identity has no HeyGen avatar yet. Choose one on Identity, AI Avatar in IdeaToVideo.");
+    if (!lookId) throw new Error("This Identity has no HeyGen avatar yet. Choose one on Identity, Voice and avatar in IdeaToVideo.");
     // a download cut off earlier (Stop, the app closed) left a half file: it goes first
     fs.rmSync(`${bubbleFile(projectDir, "webm")}.part`, { force: true });
     onProgress({ step: "bubble-upload" });

@@ -1,5 +1,5 @@
 // clips.ts: where the clip of a comment keyword comes from (D5, DECISIONS
-// 119). Four sources, always choosable on Wizards, CTA:
+// 119). Four sources, always choosable on Identity, Recipe, Comment calls:
 //   upload    the segment the user uploaded
 //   previous  a HeyGen clip made or imported before (it is the segment)
 //   heygen    HeyGen makes it at the start of the next video, then it is kept

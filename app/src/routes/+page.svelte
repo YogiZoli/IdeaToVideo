@@ -1,6 +1,6 @@
 <script lang="ts">
-  // App shell: first run shows the setup, afterwards the top menu (pages.ts,
-  // DECISIONS 119, 168), the Identity switch and the Jobs list.
+  // App shell: first run shows the setup, afterwards the Identity switch, the top menu (pages.ts,
+  // DECISIONS 119, 168, 202) and the Jobs list. Today ("home" in the code) is where the day starts.
   import { open } from "@tauri-apps/plugin-dialog";
   import { appState, saveSettings, setActiveIdentity, restoreSettings, errorText, runner, type AppState, type Config, type Job } from "$lib/api";
   import { installLogger, log, setScreen, setIdentity } from "$lib/logger";
@@ -9,7 +9,7 @@
   import { QUICK_SETUP } from "$lib/steps";
   import { setKeySources, refreshKeySources } from "$lib/keystate.svelte";
   import { PRODUCT, ONE_VIDEO } from "$lib/edition";
-  import { MENUS, EDITOR, menuOf, firstPage, type PageId, type MenuId } from "$lib/pages";
+  import { MENUS, EDITOR, menuOf, firstPage, placeOf, pagesFor, type PageId, type MenuId } from "$lib/pages";
   import NewRecording from "$lib/editor/NewRecording.svelte";
   import type { TabId } from "$lib/tabs";
   import Onboarding from "$lib/Onboarding.svelte";
@@ -150,8 +150,11 @@
       // keep the last known state
     }
   }
-  async function show(v: "home" | "edit" | "projects" | "settings", page: PageId = settingsPage) {
+  // the part of a page a link asked for (pages.ts PLACES): scrolled into view once it is drawn
+  let section = $state("");
+  async function show(v: "home" | "edit" | "projects" | "settings", page: PageId = settingsPage, part = "") {
     settingsPage = page;
+    section = part;
     if (v === "settings") settingsEpoch++;
     if (v !== "projects") startNew = false;
     view = v;
@@ -165,7 +168,30 @@
     if (m === "edit") return show("edit");
     return show("settings", view === "settings" && menuOf(settingsPage) === m ? settingsPage : firstPage(m));
   }
-  const goto = (page: PageId) => show("settings", page);
+  // Every link goes through the one table: a page of today, an old page id, or a top menu (DECISIONS 202)
+  function goto(id: string) {
+    const p = placeOf(id);
+    if (p.page) return show("settings", p.page, p.section ?? "");
+    return show(p.menu === "videos" ? "projects" : "home", settingsPage, p.section ?? "");
+  }
+  // the Identity menu opens as a short list of its pages (DECISIONS 202)
+  let dropped = $state<MenuId | null>(null);
+  let dropRoot = $state<HTMLElement | null>(null);
+  function dropOutside(e: MouseEvent) {
+    if (dropped && dropRoot && !dropRoot.contains(e.target as Node)) dropped = null;
+  }
+  $effect(() => {
+    if (!section) return;
+    const id = `sec-${section}`;
+    // the page draws after this tick; try a few frames, then give up quietly
+    let tries = 0;
+    const look = () => {
+      const el = document.getElementById(id);
+      if (el) el.scrollIntoView({ block: "start", behavior: "smooth" });
+      else if (++tries < 20) requestAnimationFrame(look);
+    };
+    requestAnimationFrame(look);
+  });
   const current = $derived<MenuId>(view === "home" ? "home" : view === "edit" ? "edit" : view === "settings" ? menuOf(settingsPage) : "videos");
   async function openProject(d: string) {
     await refreshKeys();
@@ -198,7 +224,7 @@
     }
   }
 
-  // New Identity (top bar or Manage Identity): one dialog; Create switches to it and opens its recipe on Home
+  // New Identity (top bar or Manage Identity): one dialog; Create switches to it and opens its recipe on Identity, Recipe
   let creating = $state(false);
   let editRecipe = $state(false);
   async function created(s: AppState) {
@@ -207,7 +233,7 @@
     settingsEpoch++;
     projectDir = null;
     editRecipe = true;
-    await show("home");
+    await show("settings", EDITOR ? firstPage("identity") : "recipe");
     notice = `Made "${s.identity?.name}". You are working in it now. Set its recipe below.`;
   }
 
@@ -229,6 +255,7 @@
 </script>
 
 <svelte:head><title>{PRODUCT}</title></svelte:head>
+<svelte:window onclick={dropOutside} onkeydown={(e) => e.key === "Escape" && (dropped = null)} />
 
 {#if fatal}
   <main class="center"><p class="bad">{PRODUCT} could not start: {fatal}</p></main>
@@ -251,11 +278,25 @@
   <main class="shell">
     <nav class="brandbar">
       <span class="name"><img src={EDITOR ? "/icon-reccut.png" : "/icon.png"} alt="" />{PRODUCT}</span>
+      <!-- the Identity switch comes first: everything to its right is for this Identity (DECISIONS 202) -->
+      <IdentityMenu {app} {choose} create={() => (creating = true)} />
       {#each MENUS as m (m.id)}
-        <button type="button" class="menuitem" data-menu={m.id} class:active={current === m.id} class:stack={!!m.lines} aria-label={m.title} onclick={() => menu(m.id)}>{#if m.lines}{#each m.lines as l}<span>{l}</span>{/each}{:else}{m.title}{/if}</button>
+        {#if m.drop}
+          <span class="drop" bind:this={dropRoot}>
+            <button type="button" class="menuitem" data-menu={m.id} class:active={current === m.id} aria-haspopup="menu" aria-expanded={dropped === m.id} aria-label={m.title} onclick={() => (dropped = dropped === m.id ? null : m.id)}>{m.title} <span class="caret" aria-hidden="true">▾</span></button>
+            {#if dropped === m.id}
+              <span class="droplist" role="menu">
+                {#each pagesFor(EDITOR).filter((p) => p.menu === m.id) as p (p.id)}
+                  <button type="button" role="menuitem" data-page={p.id} class:here={view === "settings" && settingsPage === p.id} onclick={() => { dropped = null; show("settings", p.id); }}>{p.title}</button>
+                {/each}
+              </span>
+            {/if}
+          </span>
+        {:else}
+          <button type="button" class="menuitem" data-menu={m.id} class:active={current === m.id} class:stack={!!m.lines} aria-label={m.title} onclick={() => menu(m.id)}>{#if m.lines}{#each m.lines as l}<span>{l}</span>{/each}{:else}{m.title}{/if}</button>
+        {/if}
       {/each}
       <span class="spacer"></span>
-      <IdentityMenu {app} {choose} create={() => (creating = true)} />
       <Jobs {openJob} />
     </nav>
     {#if creating}
@@ -277,7 +318,7 @@
     <svelte:boundary onerror={crashed}>
     {#if view === "settings"}
       {#key settingsEpoch}
-        <Settings {app} saved={take} startPage={settingsPage} {goto} {openVideoAt} {thumbnailVideo} newIdentity={() => (creating = true)} />
+        <Settings {app} saved={take} startPage={settingsPage} startSection={section} {goto} {openVideoAt} {thumbnailVideo} newIdentity={() => (creating = true)} startEditing={editRecipe} edited={() => (editRecipe = false)} />
       {/key}
     {:else if projectDir}
       {#key projectDir}
@@ -291,11 +332,13 @@
           <Home {app} {openProject} videos={() => show("projects")} />
           <div class="editorhome"><NewRecording {app} {openProject} /></div>
         {:else}
-          <TodayVideo {app} {openProject} videos={() => show("projects")} />
+          <!-- Today (DECISIONS 202): today's video, the latest videos, the Night shift, then a
+               single video now and the week batch. The recipe is on Identity, Recipe. -->
+          <TodayVideo {app} {openProject} videos={() => show("projects")} {goto} />
           <Home {app} {openProject} videos={() => show("projects")} />
-          <p class="editorline">To edit a recording, open RecCut.</p>
-          <ChannelStudio {app} saved={take} {openProject} {goto} only="script" startEditing={editRecipe} edited={() => (editRecipe = false)} />
-          <NightShift {app} {openProject} />
+          <div id="sec-night"><NightShift {app} {openProject} /></div>
+          <ChannelStudio {app} saved={take} {openProject} {goto} part="today" />
+          <p class="editorline" id="sec-reccut">Edit a recording? Open RecCut.</p>
         {/if}
       {/key}
     {:else}
@@ -332,17 +375,22 @@
   .name img { width: 26px; height: 26px; }
   /* logo, the whole menu, then on the right the Identity switch and the jobs. The menu never
      shrinks; the switch and the status line do, so nothing overlaps down to 1280 px (DECISIONS 187) */
-  .brandbar > button { border: none; background: none; padding: 6px 10px; white-space: nowrap; flex: none; }
+  .brandbar > button, .drop > button { border: none; background: none; padding: 6px 10px; white-space: nowrap; flex: none; }
+  .drop { position: relative; flex: none; }
+  .drop .caret { font-size: 11px; color: var(--muted-foreground); }
+  .droplist { position: absolute; z-index: 20; top: calc(100% + 6px); left: 0; min-width: 200px; display: grid; gap: 2px; padding: 6px; background: var(--surface); border: 1px solid var(--border); border-radius: 10px; box-shadow: 0 8px 24px rgb(0 0 0 / 0.12); }
+  .droplist button { justify-content: flex-start; text-align: left; border: none; background: none; padding: 7px 10px; border-radius: 6px; white-space: nowrap; }
+  .droplist button:hover, .droplist .here { background: var(--primary-surface); color: var(--primary-surface-foreground); }
   .name { flex: none; }
   .spacer { flex: 1 1 0; min-width: 8px; }
   /* the long title on three short lines, so the whole menu stays on one row (DECISIONS 175) */
   .brandbar > button.stack { display: inline-flex; flex-direction: column; align-items: center; font-size: 12px; line-height: 1.15; padding: 2px 8px; min-height: 0; }
-  .brandbar > button.active { background: var(--primary-surface); color: var(--primary-surface-foreground); font-weight: 600; }
+  .drop > button.active, .brandbar > button.active { background: var(--primary-surface); color: var(--primary-surface-foreground); font-weight: 600; }
   /* the smallest window still has one row: the same menu, tighter */
   @media (max-width: 1180px) {
     .brandbar { padding: 8px 8px; }
     .name { font-size: 15px; margin-right: 4px; }
-    .brandbar > button { padding: 6px 6px; font-size: 13px; }
+    .brandbar > button, .drop > button { padding: 6px 6px; font-size: 13px; }
     .brandbar > button.stack { font-size: 11px; padding: 2px 5px; }
   }
   .restorebar { display: flex; gap: 12px; align-items: center; justify-content: flex-end; padding: 10px 24px 0; max-width: 1040px; margin: 0 auto; font-size: 14px; color: var(--muted-foreground); flex-wrap: wrap; }

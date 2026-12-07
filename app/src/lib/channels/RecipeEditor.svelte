@@ -13,7 +13,7 @@
   import type { ChannelState, Recipe } from "./channels";
   import { LANGUAGES, languageOption } from "../catalog";
 
-  // direction: which side it opens on, Home a script video, Video Recording Editing a recording
+  // direction: the side it opens on. IdeaToVideo always passes "script" (DECISIONS 184, 202)
   let { app, state: st, direction, done, cancel }: { app: AppState; state: ChannelState; direction?: "script" | "recorded"; done: (r: Recipe) => void; cancel?: () => void } = $props();
 
   // the editor works on a copy until Lock
@@ -155,14 +155,9 @@
   <h2>{st.saved ? "Change this Identity's recipe" : `Set the recipe of ${app.identity?.name}`}</h2>
   <p class="hint">Asked once. After this, every video of this Identity is made the same way.</p>
 
-  <div class="row">
-    <span class="label">Direction</span>
-    <div class="opts">
-      <label><input type="radio" name="engine" checked={r.engine === "script"} onchange={() => chooseEngine("script")} /> Script to video: topic, notes or script in, video out</label>
-      <label><input type="radio" name="engine" checked={r.engine === "recorded"} onchange={() => chooseEngine("recorded")} /> Edit a recording: your recording in, edited video out</label>
-      <p class="hint">What the start screen begins with. Each video can take the other one. Its choices below are kept separately.</p>
-    </div>
-  </div>
+  <!-- No Direction choice (DECISIONS 202): IdeaToVideo makes videos from a script, a recording is
+       edited in RecCut. `direction` still turns an older recording recipe to its script side, and
+       the recording side's choices stay in the file. The one RecCut line is on Today. -->
 
   <div class="row">
     <label class="label" for="rpreset">Style</label>

@@ -1,5 +1,5 @@
 <script lang="ts">
-  // CtaPage: Wizards, CTA. The comment calls of the Identity's videos and the
+  // CtaPage: Identity, Recipe, Comment calls. The comment calls of the Identity's videos and the
   // way into the CTA wizard (docs/wizards/cta.md). On top, large, the three
   // chosen keywords (by default GUIDE, COURSE, TRIGGER), each with where its
   // clip comes from (D5, DECISIONS 119, cta/clips.ts); the other twelve
@@ -123,7 +123,7 @@
           {#if !hasHeygenKey}
             <span class="state">HeyGen options are greyed out: <button type="button" class="link" onclick={() => goto?.("connections")}>Connect HeyGen</button></span>
           {:else if !heygen && !seg}
-            <span class="state">HeyGen needs an avatar look: <button type="button" class="link" onclick={() => goto?.("avatar")}>Identity, AI Avatar</button></span>
+            <span class="state">HeyGen needs an avatar look: <button type="button" class="link" onclick={() => goto?.("avatar")}>Identity, Voice and avatar</button></span>
           {/if}
           <div class="acts">
             <button type="button" class="ghost" onclick={() => (editing = editing === h.keyword ? null : h.keyword)}>{seg ? "Replace clip" : "Add a clip"}</button>

@@ -7,10 +7,9 @@
   import type { AppState, CtaState } from "./api";
   import { runner } from "./api";
   import { LLM_PROVIDERS, narratorProvider, voiceNeedsKey } from "./catalog";
-  import type { PageId } from "./pages";
   import { effectiveSource, heygenReady, SOURCE_LABEL } from "./cta/clips";
 
-  let { app, goto }: { app: AppState; goto: (page: PageId) => void } = $props();
+  let { app, goto }: { app: AppState; goto: (page: string) => void } = $props();
 
   type Row = { id: string; label: string; detail: string; ready: boolean; optional?: boolean; action: string; go: () => void };
 
@@ -28,7 +27,7 @@
   const needed = $derived<Row[]>([
     { id: "ai", label: "AI key", detail: `${llm.label}, for the scripts and the scene plans.`, ready: !!app.keys[config.llm.provider], action: "Connections", go: () => goto("connections") },
     { id: "voice", label: "Voice key", detail: `${voiceLabel}, for the narrator.`, ready: !voiceNeedsKey(voice) || !!app.keys[voice], action: "Connections", go: () => goto("connections") },
-    { id: "identity", label: "Identity", detail: `${app.identity?.name}: ${ch.audience?.trim() ? "audience and channel set." : "who the videos are for is not set yet."}`, ready: !!app.identity && !!ch.audience?.trim(), action: "Channel & Audience", go: () => goto("channel") },
+    { id: "identity", label: "Identity", detail: `${app.identity?.name}: ${ch.audience?.trim() ? "audience and channel set." : "who the videos are for is not set yet."}`, ready: !!app.identity && !!ch.audience?.trim(), action: "YouTube Channel", go: () => goto("channel") },
   ]);
 
   const heygen = $derived(heygenReady(app));
@@ -48,7 +47,7 @@
               detail: seg ? `${SOURCE_LABEL[src]}, ${seg.seconds} s.` : src === "heygen" ? "HeyGen makes the clip with the next video." : "No clip: the narrator says it.",
               ready,
               optional: true,
-              action: "Wizards, CTA",
+              action: "Comment calls",
               go: () => goto("cta"),
             };
           }),

@@ -1,7 +1,9 @@
 <script lang="ts">
   // WizardMap (DECISIONS 170): one moving frame that shows what each wizard is about,
   // on each wizard's page and first screen. The one on screen is lit, in the picture
-  // too. With `goto` the rows open their page.
+  // too. With `goto` the rows open their page. Wizards holds exactly three, Design, Motion and
+  // Scenes (DECISIONS 202), so only those rows show; the YouTube Channel and the comment calls
+  // (now on Identity) show their own row alone, on their own first screen.
   type Id = "brandchannel" | "cta" | "look" | "motion" | "scenes";
   let { current, goto }: { current: string; goto?: (id: Id) => void } = $props();
 
@@ -12,6 +14,8 @@
     { id: "motion", name: "Motion", what: "How it moves", text: "The change from one scene to the next, the background behind them, the camera." },
     { id: "scenes", name: "Scenes", what: "What is on screen", text: "Words, icons, pictures or video, and which kinds of scene." },
   ];
+  const WIZARDS: Id[] = ["look", "motion", "scenes"];
+  const shown = $derived(WIZARDS.includes(current as Id) ? ROWS.filter((r) => WIZARDS.includes(r.id)) : ROWS.filter((r) => r.id === current));
 </script>
 
 <section class="map" aria-label="What each wizard is about">
@@ -25,7 +29,7 @@
     <div class="channel"><i class="banner"></i><i class="face"></i><b>Your channel</b><i class="line"></i></div>
   </div>
   <div class="rows">
-    {#each ROWS as r (r.id)}
+    {#each shown as r (r.id)}
       <svelte:element this={goto ? "button" : "div"} {...goto ? { type: "button", onclick: () => goto(r.id) } : {}} class="row" class:lit={current === r.id}>
         <b>{r.name}: {r.what}</b>
         <span>{r.text}</span>

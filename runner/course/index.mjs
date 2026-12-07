@@ -46,7 +46,7 @@ const PLAYLIST_ID = /^[A-Za-z0-9_-]{1,100}$/;
 export const PLAYLIST_URL = /^https:\/\/www\.youtube\.com\/playlist\?list=[A-Za-z0-9_-]{1,100}$/;
 // A course comes from the Minicourse page, a playlist from the Playlist
 // Planner (Wizards); both write the same Course Content Structure.
-const AGAIN = 'Make the file again: for a course, on the Minicourse page use "Copy for IdeaToVideo" or "Download the file"; for a playlist, run Wizards, Playlist Planner again. Then try again.';
+const AGAIN = 'Make the file again: for a course, on the Minicourse page use "Copy for IdeaToVideo" or "Download the file"; for a playlist, run Playlist, Playlist Planner again. Then try again.';
 
 const str = (v, max = 5000) => (typeof v === "string" ? v.trim().slice(0, max) : "");
 const int = (v) => (Number.isInteger(v) && v > 0 ? v : 0);

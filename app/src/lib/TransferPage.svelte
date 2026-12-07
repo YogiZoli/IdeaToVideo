@@ -2,7 +2,7 @@
   // Settings, Import & Export (D4, DECISIONS 119, 168): the files that belong to the
   // Identity as a whole. The Identity first, then one row each: what it carries,
   // Import, Export. A course or playlist went to the Playlist menu, a HeyGen clip to
-  // Wizards, CTA, a publishing card to the Publishing menu, Back up now to Settings,
+  // Identity, Recipe, Comment calls, a publishing card to the Publishing menu, Back up now to Settings,
   // Backup. Your look's import and export come from Settings (they also write the
   // Identity's light logo). One Import takes both kinds of look file. Below them, every
   // import and every export of the whole app in one list (transferList.ts, DECISIONS 175).
@@ -13,7 +13,6 @@
   import { runner, errorText, exportDiagnostics, readTokensFile } from "./api";
   import { fileName } from "./brand";
   import { log } from "./logger";
-  import type { PageId } from "./pages";
   import { IMPORTS, EXPORTS, type TransferRow } from "./transferList";
   import { EDITOR } from "./pages";
   import ErrorBox from "./ErrorBox.svelte";
@@ -32,7 +31,7 @@
     busy?: boolean;
     importCard: (path: string) => void;
     exportCardFile: () => void;
-    goto: (page: PageId) => void;
+    goto: (page: string) => void;
   } = $props();
 
   let busy = $state("");
