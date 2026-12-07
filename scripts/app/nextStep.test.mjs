@@ -2,7 +2,7 @@
 // Today's video says for each case, the playlist overview's words, the Playlist pages' guide line.
 import test from "node:test";
 import assert from "node:assert/strict";
-import { stageOf, nextStepOf, pickNext, lessonLine, stepSentence, guideSteps, playlistsNext, lessonsOf, playlistLine, STEPS } from "../../app/src/lib/nextStep.ts";
+import { stageOf, nextStepOf, pickNext, lessonLine, stepSentence, guideSteps, playlistsNext, lessonsOf, playlistLine, lastDay, STEPS } from "../../app/src/lib/nextStep.ts";
 import { placeOf } from "../../app/src/lib/pages.ts";
 
 const ok = { state: "approved" };
@@ -75,7 +75,7 @@ test("Today: two playlists not started, the one made first comes first", () => {
   assert.match(playlistsNext({ research: null, playlists: pls }, false).text, /lesson 1, playlist GoHighLevel for coaches\.$/);
 });
 
-test("Today: a started playlist goes on before a new one, in playlist order; a rendered lesson waits for its upload", () => {
+test("Today: inside a playlist, lesson order; a rendered lesson waits for its upload", () => {
   const pls = structuredClone(ZG);
   pls[1].videos[0].gates = { script: ok };
   pls[1].videos[0].scriptApproved = byYou;
@@ -93,6 +93,31 @@ test("Today: a started playlist goes on before a new one, in playlist order; a r
   assert.equal(pick.video.series.playlistPosition, 2);
   assert.equal(stageOf(pls[1].videos[0]), "uploaded");
   assert.equal(playlistLine(pls[1]), "11 lessons: 1 rendered, 0 uploaded");
+});
+
+test("Today: the playlist made or worked on most recently goes first, by day (the ZG C2C data of 2026-12-07)", () => {
+  // an older playlist, worked on in October: two lessons rendered, never ticked Uploaded
+  const old = { slug: "flywheel", title: "The YouTube Evergreen Flywheel", total: 4, videos: [1, 2, 3, 4].map((n) => ({
+    id: `m${n}`, position: n, title: `Flywheel ${n}`, dir: `F/${n}`, createdAt: "2026-10-26T07:00:00Z",
+    gates: n <= 2 ? { script: { state: "approved", at: "2026-10-28T07:34:08Z" }, voice: { state: "approved" }, scenes: { state: "approved" }, avatar: { state: "skipped" }, review: { state: "approved" } } : {},
+    rendered: n <= 2, upload: null })) };
+  const pls = [old, ...structuredClone(ZG)];
+  for (const v of pls[1].videos) v.createdAt = "2026-11-07T09:12:00Z";
+  for (const v of pls[2].videos) v.createdAt = "2026-11-07T09:20:00Z";
+  let pick = pickNext(lessonsOf(pls), true);
+  assert.equal(pick.video.series.courseSlug, pls[1].slug, "a new playlist goes before one untouched since October");
+  assert.equal(stepSentence(pick.step, pick.video.series), "write the script of lesson 1");
+  // a stopped try today on the second GoHighLevel playlist makes it the one of today
+  pls[2].videos[0].gates = { script: { state: "failed", at: "2026-12-07T12:12:01Z" } };
+  pick = pickNext(lessonsOf(pls), true);
+  assert.equal(pick.video.series.courseSlug, pls[2].slug);
+  assert.equal(pick.step.id, "write");
+  // working on the old one today brings it back, at its first open lesson: publish lesson 1
+  old.videos[3].gates = { script: { state: "pending", at: "2026-12-08T08:00:00Z" } };
+  pick = pickNext(lessonsOf(pls), true);
+  assert.equal(pick.video.series.courseSlug, "flywheel");
+  assert.equal(pick.step.id, "publish");
+  assert.equal(lastDay(old.videos[3]), "2026-12-08");
 });
 
 test("Today: a queued video first, an ad hoc one last, newest first; nothing open says nothing", () => {
