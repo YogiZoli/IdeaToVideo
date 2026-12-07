@@ -1,10 +1,21 @@
 # STATUS: IdeaToVideo
 
-Frissítve: 2026-12-07 (az új menü kész, DECISIONS 202; sorrend: előbb a napi használat, DECISIONS 201; stratégia: egy csatorna egy cél, a Playlist vezeti a napot, felhős render, forgatókönyv-jóváhagyás kapu; DECISIONS 199 és 200, Phase 11)
+Frissítve: 2026-12-07 (a következő lépés mindig látszik, DECISIONS 203 és 204, Phase 11 2. tétel kész; az új menü, DECISIONS 202; sorrend: előbb a napi használat, DECISIONS 201; stratégia, DECISIONS 199 és 200)
 
 End goal: helyben telepíthető asztali app, ami egy YouTube videót végigvisz ötlettől kész MP4-ig, a user saját gépén és kulcsaival, a HyperFrames motorral és a teljes HyperFrames registry katalógussal (234 komponens, DECISIONS 130).
 
 Fázisok (PRD 13): 0 pipeline Node-ra (**kész**) · 1 Tauri váz, onboarding, config és kulcstár, LLM (**kész, PR #2**) · 2 teljes menet a UI-ban (**kész, 2026-10-06, PR a main felé, merge-ölve**) · 3 pilot (**kész, 2026-10-07, PR #5**) · 4 kiadás (README kész; a többi később).
+
+## Now (2026-12-07, a következő lépés mindig látszik, DECISIONS 203 és 204, Phase 11 2. tétel kész)
+
+- **Today's video:** a lecke és a playlist ("Lesson 1 of 11, playlist GoHighLevel basics"), a cím, "Next step: write the script of lesson 1." és egy gomb, ami a videót rögtön a jó fülön nyitja. Alatta egy link: hány másik videónak van még lépése. Ha nincs semmi tervezve: "Nothing planned", a fő gomb a Planner (vagy a Keyword Research, ha még nincs kutatás), a link a "Make a single video now" részt nyitja. Az ad hoc videó ugyanolyan könnyű, mint eddig.
+- **Útmutató a Playlist oldalak tetején** (Keyword Research, Playlist Planner, Create Playlist File): 1 Find what people search, 2 Plan the playlist, 3 Videos ready, 4 Make today's video; a mostani kiemelve ("you are here"), a kész lépés szóval: "done". Ez felülírja a DECISIONS 176 egy sorát (DECISIONS 204).
+- **Minden oldal végén egy fő gomb, és megmondja, hova került az eredmény:** Keyword Research után "120 keywords saved for ... Next: plan a playlist from them"; a Planner és a Create Playlist File után "22 videos are ready under ONE Video, in 2 playlists. Next: write the script of lesson 1, playlist ...", a gomb az 1. leckét a Script fülön nyitja.
+- **Keyword Research kezdőknek:** összecsukható magyarázat (mi a seed, honnan jó a seed, hány kell, mennyi vidIQ kredit, mit jelent a Monthly searches, a Competition és a Score), "Use the seeds of my Traffic Card" gomb, és a gomb fölött a várható kredit.
+- **Playlist áttekintés a ONE Video oldalon:** playlistenként a leckék száma, mennyi renderelt és feltöltött, a következő lecke és lépés; egy playlistet kiválasztva minden lecke szóval mondja az állapotát (prepared, script written, script approved, rendered, uploaded), a következő meg van jelölve.
+- **"Script approved" állapot:** külön mező a `project.json`-ban (`scriptApproved`), csak a Script fül Approve gombja állítja be, új vagy átírt forgatókönyv törli. A Night shift kapu (3. tétel) erre fog épülni, az most nem készült el.
+- **Hol van a logika:** `app/src/lib/nextStep.ts` (tesztek: `scripts/app/nextStep.test.mjs`), új runner parancs: `playlist-guide` (teszt: `runner/next-step.test.mjs`). Ellenőrizve a böngészős mockban: ZG C2C (`?zg=1`), friss Identity, ad hoc videó. `npm test` 774 jó, 0 hiba (776 teszt, 2 kihagyva); `npm run check` 0 hiba; `cargo test` 52 jó.
+- **Következő lépés:** szünet. Zoltán minden nap kézzel gyárt a ZG C2C GoHighLevel playlistekből (Today, "Write the script of lesson 1"). Utána a 3. tétel: Night shift a jóváhagyott forgatókönyv kapuval.
 
 ## Now (2026-12-07, az új menü, DECISIONS 202, Phase 11 1. tétel kész)
 

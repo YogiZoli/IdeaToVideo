@@ -436,7 +436,7 @@ daily use first, new builds later.
 | Item | What | Status |
 |---|---|---|
 | 1 | **Menu.** Identity is the main menu (Recipe, YouTube Channel, Voice and avatar, Footage, Manage Identity); Wizards keeps Design, Motion, Scenes; Home becomes Today (Today's video, latest videos, the Night shift card as it is); the recipe's Direction choice leaves, one line points to RecCut. Prompt: `reports/prompts/ITV-menu-prompt.md`. Done 2026-12-07 (DECISIONS 202): old page ids land through `OLD_PAGES` and `placeOf` in `app/src/lib/pages.ts`. | done |
-| 2 | **The next step is always obvious, above all Keyword Research to Playlist.** Keyword Research, Planner, the created videos and Today's video lead the user by themselves: every page ends with one main next button and says where its result went; a first time guide; the ZG C2C case (22 prepared GoHighLevel videos with no script) must read as "next: write the script of lesson 1". Ad hoc single videos stay. Prompt: `reports/prompts/ITV-next-step-prompt.md`. | todo |
+| 2 | **The next step is always obvious, above all Keyword Research to Playlist.** Keyword Research, Planner, the created videos and Today's video lead the user by themselves: every page ends with one main next button and says where its result went; a first time guide; the ZG C2C case (22 prepared GoHighLevel videos with no script) must read as "next: write the script of lesson 1". Ad hoc single videos stay. Prompt: `reports/prompts/ITV-next-step-prompt.md`. Done 2026-12-07 (DECISIONS 203, 204): the logic is `app/src/lib/nextStep.ts`, the guide over the Playlist pages, one Next card per page, the playlist overview on ONE Video, `scriptApproved` in `project.json` (set only by the Script tab's Approve). | done |
 | | **Pause: daily production runs by hand** on items 1 and 2 before anything below starts (DECISIONS 201). | |
 | 3 | **Night shift with the script approved gate.** The Night shift takes only videos whose script Zoltan approved; Shorts first. | later |
 | 4 | **Cloud render.** One measured test render (HyperFrames' official cloud on HeyGen, and boat.dev), then a render adapter with a swappable provider; the computer can be off after the upload. Not Railway, not Tella. Not urgent. | later |
@@ -455,9 +455,9 @@ In the order he liked them. Each one starts only when he says so.
 
 ## Next step
 
-Phase 11, item 2: Keyword Research to Playlist, the next step always obvious (`reports/prompts/ITV-next-step-prompt.md`),
-in its own session, merged into `main`, no PR. Item 1 left room for it: Today's video card has space for one line and one
-button, and every next button should link through `placeOf` in `app/src/lib/pages.ts`, so an old page id still lands right.
-Then Zoltan uses the app every day by hand. Nothing new is built until that runs: the Night shift, cloud render (boat.dev or
-HeyGen), the Instagram features, lead magnets, the IG Profile Builder v2 and the music moods wait (DECISIONS 201; their prompts
-are ready in `reports/prompts/`). Phase 9 (macOS build on a Mac) stays open.
+Pause: Zoltan makes videos by hand every day on items 1 and 2 (DECISIONS 201), starting with the ZG C2C GoHighLevel
+playlists from Today ("Write the script of lesson 1"). Nothing new is built until that runs. After the pause: Phase 11,
+item 3, the Night shift with the script approved gate (its prompt is not written yet); it reads `scriptApproved` in `project.json`
+(DECISIONS 203) and takes Shorts first. Cloud render (boat.dev or HeyGen), the Instagram features, lead magnets, the IG
+Profile Builder v2 and the music moods wait (DECISIONS 201; their prompts are ready in `reports/prompts/`). Phase 9
+(macOS build on a Mac) stays open.

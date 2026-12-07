@@ -50,7 +50,9 @@ The Thumbnail is not one of them: it is on the Publishing menu, for any video, a
 never a third level: the Identity switch, Today, Identity (a dropdown: Recipe, YouTube Channel, Voice and avatar, Footage, Manage Identity),
 Wizards (Design, Motion, Scenes), Playlist (Keyword Research, Playlist Planner, Create Playlist File), ONE Video, Publishing, Settings.
 Nothing hides behind a switch. Today (the code still says `home`) shows Today's video, Latest videos, the Night shift card, "Make a single
-video now" (the ad hoc video), Week batch, and one line "Edit a recording? Open RecCut." The recipe asks no Direction (recordings are RecCut,
+video now" (the ad hoc video), Week batch, and one line "Edit a recording? Open RecCut." What comes next for a video (Today's video, the playlist overview on ONE Video, the Next card at the end of every
+Playlist page, the guide of four steps over them) is decided in one place, `lib/nextStep.ts`; a script the user approved by hand
+is `scriptApproved` in `project.json`, set only by the Script tab's Approve (DECISIONS 203). The recipe asks no Direction (recordings are RecCut,
 DECISIONS 184); Identity, Recipe holds the recipe and, folded, Comment calls and the Dictionary. Old page ids are mapped to their new place
 in one table, `OLD_PAGES` read through `placeOf` in `lib/pages.ts`: link to a page through `placeOf`, never to a hard coded menu. RecCut
 (Home: Today's recording, Latest videos, A new recording, with "What did you record?"; menu Home, Identity, Publishing, Settings) is unchanged.
