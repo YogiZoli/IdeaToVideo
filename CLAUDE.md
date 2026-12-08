@@ -151,8 +151,11 @@ npm ci
 npm run tauri -- build --bundles nsis
 ```
 
-`beforeBuildCommand` in `tauri.conf.json` fetches the pinned sidecars, the runner's dependencies, the engine and the
-library. The result: `app/src-tauri/target/release/bundle/nsis/IdeaToVideo_0.1.0_x64-setup.exe`. RecCut, from `app/` too:
+`beforeBuildCommand` in `tauri.conf.json` fetches the pinned sidecars and the runner's dependencies, not the engine
+and the library: in a fresh checkout or worktree run `node scripts/fetch-engine.mjs` and `node scripts/fetch-library.mjs`
+from the repo root first (pinned and checked by hash), or the build stops at "resource path `engine` doesn't exist". In a
+worktree whose `app/node_modules`, `runner/node_modules` or `app/src-tauri/{binaries,engine,ffmpeg,library}` are junctions
+to the main checkout, remove the links only (`rmdir`, never a recursive delete) before `npm ci`. The result: `app/src-tauri/target/release/bundle/nsis/IdeaToVideo_0.1.0_x64-setup.exe`. RecCut, from `app/` too:
 `npm run tauri -- build --bundles nsis --config src-tauri/tauri.editor.conf.json`, giving
 `app/src-tauri/target/release/bundle/nsis/RecCut_0.1.0_x64-setup.exe`. Afterwards delete old
 build outputs and keep only that file (`docs/BUILD_PLAN.md`, housekeeping). The macOS build is Phase 9: on a Mac, with

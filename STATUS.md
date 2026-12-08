@@ -1,10 +1,24 @@
 # STATUS: IdeaToVideo
 
-Frissítve: 2026-12-08 (az Identity célja, DECISIONS 207 és 208; thumbnail 429 javítás, DECISIONS 206; a következő lépés mindig látszik, DECISIONS 203 és 204, Phase 11 2. tétel kész; az új menü, DECISIONS 202; sorrend: előbb a napi használat, DECISIONS 201; stratégia, DECISIONS 199 és 200)
+Frissítve: 2026-12-08 (az első kézzel készült videó javításai, DECISIONS 209 és 212 között; az Identity célja, DECISIONS 207 és 208; thumbnail 429 javítás, DECISIONS 206; a következő lépés mindig látszik, DECISIONS 203 és 204, Phase 11 2. tétel kész; az új menü, DECISIONS 202; sorrend: előbb a napi használat, DECISIONS 201; stratégia, DECISIONS 199 és 200)
 
 End goal: helyben telepíthető asztali app, ami egy YouTube videót végigvisz ötlettől kész MP4-ig, a user saját gépén és kulcsaival, a HyperFrames motorral és a teljes HyperFrames registry katalógussal (234 komponens, DECISIONS 130).
 
 Fázisok (PRD 13): 0 pipeline Node-ra (**kész**) · 1 Tauri váz, onboarding, config és kulcstár, LLM (**kész, PR #2**) · 2 teljes menet a UI-ban (**kész, 2026-10-06, PR a main felé, merge-ölve**) · 3 pilot (**kész, 2026-10-07, PR #5**) · 4 kiadás (README kész; a többi később).
+
+## Now (2026-12-08, az első kézzel készült videó javításai, DECISIONS 209 és 212 között)
+
+A ZG C2C 1. lecke ("What Is GoHighLevel?") közben látott hibák javítva, nyolc részben (`reports/prompts/ITV-first-video-fixes-prompt.md`).
+
+- **Render (1., 2. és 3. rész, DECISIONS 209):** a render streamel, nem kell 40 GB ideiglenes kép. Ha mégis kevés a hely, egy felvevővel újrapróbálja, és csak akkor szól egy mondatban, mennyi kell és mennyi van. A csík a motor saját eseményeit olvassa (kép N/M, kép per másodperc, hátralévő idő), nincs több hamis 95 százalék. Draft 15 kép per másodperc. A render külön sávban fut, alacsonyabb prioritással, közben a többi videón lehet dolgozni.
+- **AI lánc (4. rész, DECISIONS 210 és 211):** a halott kulcs (nincs kredit, nincs modell, kvóta vége) egy órára kimarad, egyszer szól róla. A DeepSeek az első minden szöveges lépésben, minden Identitynél, utána a Gemini. Groq és Mistral ingyenes szint hozzáadva. Kulcs mellé magától választ modellt. A sorrend a Settings, Which AI oldalon állítható. A képellenőrzés az első olyan kulccsal megy, ami lát képet (OpenRouter Qwen3 VL, utána Gemini), és kiírja, melyikkel. A kínai modellek (Qwen, Kimi, GLM, MiniMax) OpenRouteren, árral.
+- **Ingyenes jelenetterv (5. rész, DECISIONS 212):** AI nélkül a preset saját formáit keveri (összehasonlítás, lépcső, lépések, csempék), soha nem ugyanaz a sablon kétszer egymás után, soha nem ugyanaz a szöveg két jelenetben. Legfeljebb három kulcsot próbál, és megmondja, mi történt valójában. A Scenes fül szól, ha az ingyenes terv készült, egy "Plan again with AI" gombbal. A `ui_crash` javítva.
+- **Preview (6. rész, DECISIONS 212):** minden kép alatt látható Edit: a jelenet szövege, típusa, az avatar be vagy ki, egy Update. Az Update soha nem hív AI-t, és csak a megváltozott jelenetek képét készíti újra. Ingyenes kódos ellenőrzés minden build után (levágott szöveg, kilógó szöveg, üres kép). Az AI képellenőrzés alapból ki van kapcsolva, időkorláttal fut, és azonnal megáll, ha nincs válasz. Valós builden ellenőrizve: egy jelenet szövegének cseréje után az Update 1 képet készített újra, nem 6-ot.
+- **Avatar (7. rész, DECISIONS 212):** minden avatar klip a szavakhoz van vágva. Az 1. lecke Closing klipje 41,4 másodperc helyett 2,9: a maradék a TRIGGER klip és a záróképernyő alatt futott volna, néma mozgó fejjel. A már elkészült klipekhez "Cut to the words (free)" gomb. A "When it speaks" listában ott a nyitás, minden komment hívás, amit a narrátor mond, és a zárás. A kész komment klipek (GUIDE, COURSE, TRIGGER) látszanak lejátszóval, másikra cserélhetők (HeyGen klip vagy saját felvétel), vagy kivehetők: a narráció ingyen újra összeáll, a jelenetek maradnak. Minden klipnél Remove. Az alapértelmezett look a recept lookja; a HeyGen lista nem adta vissza, ezért "Previously created" néven jelenik meg.
+- **Videó törlése (8. rész, DECISIONS 212):** Delete gomb a ONE Video listán és a Today Latest videos listáján, egy kérdés, utána a mappa a Lomtárba kerül, soha nem törlődik véglegesen.
+- **Nyitva:** az ingyenes terv még nem tesz arcot (avatar vagy felvétel) és B-rollt a kártyák közé, csak a preset rajzolt formáit keveri.
+- **Tesztek:** TESTS_LINE
+- **Következő lépés:** Zoltán befejezi a ZG C2C 1. leckét kézzel ezekkel a javításokkal; ami ott kiderül, az jön először. Utána Phase 11 Instagram tétele.
 
 ## Now (2026-12-08, az Identity célja, DECISIONS 207 és 208, Phase 11)
 
