@@ -285,6 +285,27 @@ export type CtaState = {
   segments: CtaSegment[];
 };
 
+// The Identity's goal (runner/goal, DECISIONS 207): what every video asks the viewer to do.
+export type GoalKind = "lead-magnet" | "offer" | "affiliate" | "subscribe";
+export type Goal = { schema?: string; kind: GoalKind; name?: string; url?: string | null; gets?: string; keyword?: string | null; source?: string; updatedAt?: string };
+export type GoalPreview = { description: string; pinned: string | null };
+export type GoalState = {
+  goal: Goal | null;
+  moved: boolean;
+  legacy: boolean;
+  kinds: { id: GoalKind; label: string; hint: string; verb: string }[];
+  keywords: CtaKeyword[];
+  suggestions: { label: string; goal: Goal }[];
+  preview: GoalPreview | null;
+  youtubeUrl: string | null;
+};
+/** A ONE Video's goal: its own, the Identity's, and the one it uses (`from`). */
+export type VideoGoalState = { own: Goal | null; identity: Goal | null; used: Goal | null; from: "video" | "identity" | null };
+export const goalState = (channel: unknown = null) => runner<GoalState>("goal-state", { channel });
+export const saveGoal = (goal: Goal | null) => runner<GoalState>("goal-save", { goal });
+export const previewGoal = (goal: Goal | null) => runner<{ preview: GoalPreview | null; error: string | null }>("goal-preview", { goal });
+export const saveVideoGoal = (projectDir: string, goal: Goal | null) => runner<{ goal: VideoGoalState | null }>("goal-video-save", { projectDir, goal });
+
 // The Identity's own footage (runner/footage/library.mjs).
 export type FootageClip = { id: string; file: string; name: string; description: string; seconds: number; shots: number[]; stills: string[]; source: string; used: { project: string; start: number; end: number }[]; createdAt: string; generated?: GeneratedInfo };
 /** A clip AI made (runner/broll, AI B-roll). */

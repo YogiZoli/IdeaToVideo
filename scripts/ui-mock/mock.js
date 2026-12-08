@@ -331,7 +331,19 @@ window.__TAURI_INTERNALS__ = {
         ] };
         if (args.command === "error-details") return { file: "C:/Users/me/AppData/Local/app.ideatovideo.desktop/logs/errors.log", entry: { at: "2026-11-03T20:00:00Z", command: "render-video", message: "A sentence.", raw: "ENOSPC: no space left", stack: "Error: ENOSPC" } };
         if (args.command === "project-note" || args.command === "script-offline" || args.command === "research-offline") return {};
-        if (args.command === "load-project") return { project: q.get("notes") ? { ...project, notes: [{ kind: "voice", text: "The free voice on this computer read the narration, because ElevenLabs did not work: ElevenLabs rejected the API key." }, { kind: "avatar", text: "This video has no avatar: no HeyGen key is set." }] } : project, brief: null, scriptMarkdown: (!q.get("zg") && ORDER.indexOf("script") < stage) || project.gates.script.state !== "todo" ? "## Opening\nYou want to start a channel.\n\n## Main part\nAsk one question.\n" : null, latestVideo: video, stills: stillsList(), voiceInfo: project.gates.voice.state !== "todo" ? { seconds: 128, voLufs: -16, finalLufs: -14, musicGainDb: -18, music: "music.mp3", words: 318 } : null, calls: null };
+        // the video's goal and, once rendered, its YouTube texts with the goal on line one (DECISIONS 207)
+        if (args.command === "load-project") {
+          const T = await import("/goal-text.mjs");
+          const idGoal = (window.__goals ?? {})[active()?.id ?? "none"] ?? null;
+          const used = window.__videoGoal ?? idGoal;
+          const goal = { own: window.__videoGoal ?? null, identity: idGoal, used, from: window.__videoGoal ? "video" : idGoal ? "identity" : null };
+          if (video) {
+            const summary = `In this video: ${project.title}.`;
+            video.youtube = { titles: [project.title], title: project.title, summary, description: [...T.descriptionLines(used, { youtubeUrl: active()?.channel?.youtubeUrl ?? null }), summary, "", video.chapters].join("\n"), tags: ["gohighlevel"], pinnedComment: T.pinnedComment(used, { youtubeUrl: active()?.channel?.youtubeUrl ?? null }) };
+          }
+          window.__goalOfVideo = goal;
+        }
+        if (args.command === "load-project") return { project: q.get("notes") ? { ...project, notes: [{ kind: "voice", text: "The free voice on this computer read the narration, because ElevenLabs did not work: ElevenLabs rejected the API key." }, { kind: "avatar", text: "This video has no avatar: no HeyGen key is set." }] } : project, brief: null, scriptMarkdown: (!q.get("zg") && ORDER.indexOf("script") < stage) || project.gates.script.state !== "todo" ? "## Opening\nYou want to start a channel.\n\n## Main part\nAsk one question.\n" : null, latestVideo: video, stills: stillsList(), voiceInfo: project.gates.voice.state !== "todo" ? { seconds: 128, voLufs: -16, finalLufs: -14, musicGainDb: -18, music: "music.mp3", words: 318 } : null, calls: null, goal: window.__goalOfVideo };
         if (args.command === "approve-gate") { setState(args.request.gate, "approved", project.gates[args.request.gate]?.mode); if (args.request.gate === "script" && args.request.byYou) project.scriptApproved = { at: new Date().toISOString() }; return { gate: project.gates[args.request.gate], scriptApproved: project.scriptApproved ?? null }; }
         if (args.command === "skip-gate") { setState("avatar", "skipped"); return { gate: project.gates.avatar }; }
         if (args.command === "write-script" || args.command === "save-script") { delete project.scriptApproved; setState("script", "pending", args.command === "save-script" ? "custom" : "recommended"); return { words: 318 }; }
@@ -381,6 +393,22 @@ window.__TAURI_INTERNALS__ = {
           if (args.command === "set-upload" && args.request.clear) return { upload: null, calls };
           if (args.command === "set-upload") return { upload: { at: `${args.request.at}T12:00:00Z`, url: "https://www.youtube.com/watch?v=dQw4w9WgXcQ", videoId: "dQw4w9WgXcQ" }, calls };
           return { upload: /m1-l1$/.test(args.request.projectDir) ? { at: "2026-10-23T12:00:00Z", url: "https://www.youtube.com/watch?v=dQw4w9WgXcQ", videoId: "dQw4w9WgXcQ" } : null, calls };
+        }
+        // The Identity's goal (DECISIONS 207): the real texts (goal/text.mjs), one goal per Identity in memory.
+        // ?zg=1: the wizard's gift link is offered. A ONE Video's own goal, in memory too.
+        if (args.command.startsWith("goal-")) {
+          const T = await import("/goal-text.mjs");
+          const id = active()?.id ?? "none";
+          window.__goals = window.__goals ?? {};
+          const answers = window.__wizard?.answers ?? (q.get("zg") ? { gift: "zoltangero.com/ghl-checklist" } : {});
+          const youtubeUrl = active()?.channel?.youtubeUrl ?? null;
+          const keywords = (await import("/cta-catalog.mjs")).KEYWORDS.map((k) => ({ ...k }));
+          const stateOf = () => { const goal = window.__goals[id] ?? null; return { goal, moved: false, legacy: false, kinds: T.kindsForUi(), keywords, suggestions: T.suggestions({ wizardAnswers: answers, channel: {}, cta: null }), preview: T.goalPreview(goal, youtubeUrl), youtubeUrl }; };
+          const r = args.request;
+          if (args.command === "goal-state") return stateOf();
+          if (args.command === "goal-save") { window.__goals[id] = r.goal ? { ...T.cleanGoal(r.goal), schema: "identity-goal/1", source: r.goal.source ?? "you", updatedAt: new Date().toISOString() } : undefined; return stateOf(); }
+          if (args.command === "goal-preview") { try { return { preview: T.goalPreview(r.goal ? T.cleanGoal(r.goal) : null, youtubeUrl), error: null }; } catch (e) { return { preview: null, error: e.message }; } }
+          if (args.command === "goal-video-save") { window.__videoGoal = r.goal ? { ...T.cleanGoal(r.goal), source: "you" } : null; return { goal: null }; }
         }
         // The YouTube Brand Channel Wizard: real questions and kit (kit.mjs), the answers kept in memory. ?noai=1: no AI key saved.
         if (args.command.startsWith("channel-wizard-")) {

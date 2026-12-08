@@ -11,8 +11,8 @@ import { ofApp } from "../../app/src/lib/split.ts";
 
 test("every step is on exactly one Settings page", () => {
   const src = fs.readFileSync(new URL("../../app/src/lib/steps.ts", import.meta.url), "utf8");
-  const ids = [...src.matchAll(/\{ id: "(\w+)", title:/g)].map((m) => m[1]).filter((id) => id !== "import");
-  assert.ok(ids.length >= 12);
+  const ids = [...src.matchAll(/\{ id: "(\w+)", title:/g)].map((m) => m[1]).filter((id) => id !== "import" && id !== "landing");
+  assert.ok(ids.length >= 11);
   const onPages = SETTINGS_PAGES.flatMap((p) => p.steps);
   assert.deepEqual([...onPages].sort(), [...ids].sort());
   assert.equal(new Set(SETTINGS_PAGES.map((p) => p.id)).size, SETTINGS_PAGES.length);
@@ -34,7 +34,7 @@ test("the top menu of 2026-12-07 (DECISIONS 202): Today first, two levels, Wizar
     assert.ok(n >= 1 && n <= 7, `${m}: ${n} pages`);
   }
   const of = (m) => SETTINGS_PAGES.filter((p) => p.menu === m).map((p) => p.title);
-  assert.deepEqual(of("identity"), ["Recipe", "YouTube Channel", "Voice and avatar", "Footage", "Manage Identity"]);
+  assert.deepEqual(of("identity"), ["Recipe", "Goal", "YouTube Channel", "Voice and avatar", "Footage", "Manage Identity"]);
   assert.deepEqual(of("wizards"), ["Design", "Motion", "Scenes"]);
   assert.deepEqual(of("playlist"), ["Keyword Research", "Playlist Planner", "Create Playlist File"]);
   assert.deepEqual(of("publishing"), ["Thumbnail", "PDT Connection"]);
@@ -47,6 +47,8 @@ test("the top menu of 2026-12-07 (DECISIONS 202): Today first, two levels, Wizar
   // the YouTube Channel page holds the wizard's fields; Voice and avatar both steps
   assert.deepEqual(SETTINGS_PAGES.find((p) => p.id === "voice").steps, ["narrator", "heygen"]);
   assert.ok(SETTINGS_PAGES.find((p) => p.id === "channel").steps.includes("audience"));
+  // the landing page fields are the Identity's goal (DECISIONS 207): no page shows them
+  assert.ok(!SETTINGS_PAGES.some((p) => p.steps.includes("landing")), "landing lives on Identity, Goal");
 });
 
 test("every old page id lands on its new place, and every page of today on itself (DECISIONS 202)", () => {
@@ -57,6 +59,7 @@ test("every old page id lands on its new place, and every page of today on itsel
     dictionary: { menu: "identity", page: "recipe", section: "dictionary" },
     avatar: { menu: "identity", page: "voice", section: "heygen" },
     photos: { menu: "publishing", page: "thumbnail" },
+    landing: { menu: "identity", page: "goal" },
     edit: { menu: "home", section: "reccut" },
     today: { menu: "home" },
     night: { menu: "home", section: "night" },

@@ -15,7 +15,7 @@
   import AvatarGate from "./AvatarGate.svelte";
   import PreviewGate from "./PreviewGate.svelte";
   import VideoTab from "./VideoTab.svelte";
-  import type { AppState, Gate, CtaSlot } from "./api";
+  import type { AppState, Gate, CtaSlot, VideoGoalState } from "./api";
   import { runner, errorText } from "./api";
   import { narratorProvider } from "./catalog";
   import { setScreen, log } from "./logger";
@@ -52,6 +52,7 @@
     voiceInfo: { seconds: number; voLufs: number; finalLufs: number; musicGainDb: number | null; music: string | null; musicLabel?: string | null; words: number } | null;
     thumbnailChosen?: boolean;
     researchState?: string | null;
+    goal?: VideoGoalState | null;
   };
 
   let data = $state<Loaded | null>(null);
@@ -391,7 +392,7 @@
       {:else if active === "shots"}
         <ShotMapTab {dir} {look} busy={!!pilot} planned={["pending", "approved"].includes(data.project.gates.scenes?.state ?? "")} changed={load} goto={show} next={nextAfter("shots", hasHeygen, tabList)} />
       {:else if active === "script"}
-        <ScriptGate {app} {dir} {saved} title={data.project.title} gate={data.project.gates.script} markdown={data.scriptMarkdown} briefLength={data.brief?.targetLengthMin} hasBrief={!!data.brief} fromCourse={!!data.project.series} keyword={data.project.keyword ?? null} calls={data.calls ?? null} changed={load} goto={show} {openPage} pasteFirst={data.project.recipe?.start?.text === "finished" || data.project.start?.kind === "finished"} scriptApproved={data.project.scriptApproved ?? null} />
+        <ScriptGate {app} {dir} {saved} title={data.project.title} gate={data.project.gates.script} markdown={data.scriptMarkdown} briefLength={data.brief?.targetLengthMin} hasBrief={!!data.brief} fromCourse={!!data.project.series} keyword={data.project.keyword ?? null} calls={data.calls ?? null} changed={load} goto={show} {openPage} pasteFirst={data.project.recipe?.start?.text === "finished" || data.project.start?.kind === "finished"} scriptApproved={data.project.scriptApproved ?? null} goal={data.goal ?? null} />
       {:else if active === "voice"}
         <VoiceGate {app} {dir} voiceInfo={data.voiceInfo} gate={data.project.gates.voice} scriptApproved={data.project.gates.script?.state === "approved"} changed={load} goto={show} />
       {:else if active === "scenes"}

@@ -23,6 +23,7 @@ export const STEPS: Step[] = [
   { id: "brandVoice", title: "Brand Voice", intro: "How your scripts sound: tone, style, words to avoid. This is not the Narrator Voice.", canRecommend: true },
   { id: "profile", title: "Channel Profile", intro: "What is your channel about, and what makes it different? A few words are enough: the AI can write the text from them, ready to paste into YouTube.", canRecommend: true },
   { id: "youtube", title: "YouTube channel", intro: "The address of your channel, if you already have one.", canRecommend: false },
+  // no page shows it since DECISIONS 207: the link and the offer are the Identity's goal (Identity, Goal)
   { id: "landing", title: "Landing page", intro: "A page where viewers get your free offer. Scripts will point to it at the end.", canRecommend: false },
   { id: "language", title: "Content language", intro: "The language of your scripts, narration and on-screen text. The app itself stays in English.", canRecommend: true },
   { id: "narrator", title: "Narrator Voice", intro: "The voice that reads your script. Free by default, or ElevenLabs with your own key.", canRecommend: true },
@@ -35,7 +36,7 @@ export const STEPS: Step[] = [
 export const QUICK_SETUP: StepId[] = ["ai", "name"];
 
 /** The steps of "New Identity": everything but the App's AI key and the Planner import. */
-export const IDENTITY_STEPS: StepId[] = STEPS.map((s) => s.id).filter((id) => id !== "ai" && id !== "import");
+export const IDENTITY_STEPS: StepId[] = STEPS.map((s) => s.id).filter((id) => id !== "ai" && id !== "import" && id !== "landing");
 
 /** "Skip, use default": resets the step to the PRD 5 default. */
 export function skipStep(id: StepId, c: Config): Config {

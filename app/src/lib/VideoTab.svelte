@@ -26,7 +26,7 @@
   import { playlistLink } from "./course/course";
   import UploadTick from "./course/UploadTick.svelte";
 
-  type Youtube = { titles: string[]; title: string; summary: string; description: string; tags: string[] };
+  type Youtube = { titles: string[]; title: string; summary: string; description: string; tags: string[]; pinnedComment?: string | null };
   type Video = { file: string; seconds?: number; renderSeconds?: number; srt?: string | null; chapters?: string | null; chaptersNote?: string | null; extrasError?: string; cardFile?: string | null; comments?: string | null; youtube?: Youtube | null; syntheticMedia?: boolean };
 
   let {
@@ -201,6 +201,11 @@
           {/if}
           <div class="copyrow top"><span class="sub">Description, with the chapters</span><button type="button" class="ghost" onclick={() => copy("description", yt.description)}>{copied === "description" ? "Copied" : "Copy"}</button></div>
           <pre>{yt.description}</pre>
+          {#if yt.pinnedComment}
+            <!-- the Identity's goal or the video's own (DECISIONS 207): paste it under the video, then pin it -->
+            <div class="copyrow top"><span class="sub">Pinned comment (paste it under the video, then pin it)</span><button type="button" class="ghost" onclick={() => copy("pinned", yt.pinnedComment!)}>{copied === "pinned" ? "Copied" : "Copy"}</button></div>
+            <pre>{yt.pinnedComment}</pre>
+          {/if}
           <div class="copyrow top"><span class="sub">Tags</span><button type="button" class="ghost" onclick={() => copy("tags", yt.tags.join(", "))}>{copied === "tags" ? "Copied" : "Copy"}</button></div>
           <p class="tags">{yt.tags.join(", ")}</p>
         {/if}

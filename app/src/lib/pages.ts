@@ -19,7 +19,7 @@ export type PageId =
   | "research" | "planner" | "courses"
   | "thumbnail" | "pdt"
   | "look" | "motion" | "scenes"
-  | "recipe" | "channel" | "voice" | "footage" | "identity"
+  | "recipe" | "goal" | "channel" | "voice" | "footage" | "identity"
   | "photos"
   | "health" | "connections" | "transfer" | "folders" | "backup" | "plan" | "legal";
 export type Scope = "app" | "identity";
@@ -44,8 +44,10 @@ const MAIN_PAGES: SettingsPage[] = [
   // the active Identity, set up once: how its videos are made, its channel, its voice, its clips
   // the recipe, with the comment calls and the words its scripts use (DECISIONS 202)
   { id: "recipe", title: "Recipe", menu: "identity", scope: "identity", steps: [] },
+  // what every video of this Identity asks the viewer to do, in goal.json (DECISIONS 207)
+  { id: "goal", title: "Goal", menu: "identity", scope: "identity", steps: [] },
   // the YouTube Brand Channel Wizard (DECISIONS 174) and the channel's own fields, on one page
-  { id: "channel", title: "YouTube Channel", menu: "identity", scope: "identity", steps: ["audience", "brandVoice", "profile", "youtube", "landing", "language"] },
+  { id: "channel", title: "YouTube Channel", menu: "identity", scope: "identity", steps: ["audience", "brandVoice", "profile", "youtube", "language"] },
   { id: "voice", title: "Voice and avatar", menu: "identity", scope: "identity", steps: ["narrator", "heygen"] },
   // your own clips as B-roll (DECISIONS 82)
   { id: "footage", title: "Footage", menu: "identity", scope: "identity", steps: [] },
@@ -155,6 +157,8 @@ const MOVED: Record<string, Place> = {
   avatar: { menu: "identity", page: "voice", section: "heygen" },
   // Identity, Thumbnail photos is Publishing, Thumbnail in IdeaToVideo (DECISIONS 175)
   photos: { menu: "publishing", page: "thumbnail" },
+  // the old Landing page fields are the Identity's goal now (DECISIONS 207)
+  landing: { menu: "identity", page: "goal" },
   // Today's own parts, for a next button
   night: { menu: "home", section: "night" },
   batch: { menu: "home", section: "batch" },

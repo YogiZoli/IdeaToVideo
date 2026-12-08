@@ -45,6 +45,9 @@ fs.writeFileSync(path.join(out, "course-preview.json"), JSON.stringify(previewCo
 fs.copyFileSync(path.join(here, "mock.js"), path.join(out, "mock.js"));
 // The YouTube Brand Channel Wizard: the real questions, kit and card (a pure file), in the browser.
 fs.copyFileSync(path.join(here, "..", "..", "runner", "channelwizard", "kit.mjs"), path.join(out, "channel-wizard-kit.mjs"));
+// The Identity's goal (DECISIONS 207): the real texts (description lines, pinned comment), in the browser.
+fs.copyFileSync(path.join(here, "..", "..", "runner", "cta", "catalog.mjs"), path.join(out, "cta-catalog.mjs"));
+fs.writeFileSync(path.join(out, "goal-text.mjs"), fs.readFileSync(path.join(here, "..", "..", "runner", "goal", "text.mjs"), "utf8").replace("../cta/catalog.mjs", "./cta-catalog.mjs"));
 const index = path.join(out, "index.html");
 fs.writeFileSync(index, fs.readFileSync(index, "utf8").replace("<head>", `<head><script src="/mock.js?v=${Date.now()}"></script>`));
 // The Brand wizard's data, as the runner gives it, with the fonts served
