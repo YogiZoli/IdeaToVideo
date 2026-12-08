@@ -1,10 +1,22 @@
 # STATUS: IdeaToVideo
 
-Frissítve: 2026-12-08 (a jelenetterv nem bukik el apróságon, DECISIONS 213; az első kézzel készült videó javításai, DECISIONS 209 és 212 között; az Identity célja, DECISIONS 207 és 208; thumbnail 429 javítás, DECISIONS 206; a következő lépés mindig látszik, DECISIONS 203 és 204, Phase 11 2. tétel kész; az új menü, DECISIONS 202; sorrend: előbb a napi használat, DECISIONS 201; stratégia, DECISIONS 199 és 200)
+Frissítve: 2026-12-08 (új thumbnail képmodell: Seedream 5.5 OpenRouteren, DECISIONS 214; a jelenetterv nem bukik el apróságon, DECISIONS 213; az első kézzel készült videó javításai, DECISIONS 209 és 212 között; az Identity célja, DECISIONS 207 és 208; thumbnail 429 javítás, DECISIONS 206; a következő lépés mindig látszik, DECISIONS 203 és 204, Phase 11 2. tétel kész; az új menü, DECISIONS 202; sorrend: előbb a napi használat, DECISIONS 201; stratégia, DECISIONS 199 és 200)
 
 End goal: helyben telepíthető asztali app, ami egy YouTube videót végigvisz ötlettől kész MP4-ig, a user saját gépén és kulcsaival, a HyperFrames motorral és a teljes HyperFrames registry katalógussal (234 komponens, DECISIONS 130).
 
 Fázisok (PRD 13): 0 pipeline Node-ra (**kész**) · 1 Tauri váz, onboarding, config és kulcstár, LLM (**kész, PR #2**) · 2 teljes menet a UI-ban (**kész, 2026-10-06, PR a main felé, merge-ölve**) · 3 pilot (**kész, 2026-10-07, PR #5**) · 4 kiadás (README kész; a többi később).
+
+## Now (2026-12-08, új thumbnail képmodell, DECISIONS 214)
+
+- **Alapértelmezett képmodell:** Seedream 5.5 OpenRouteren keresztül, a meglévő OpenRouter kerettel. Ára kb. 2 cent képenként, saját fotóval fotónként kb. 1 cent több; három thumbnail fotó nélkül kb. 6 cent. Elfogad referencia fotót (legfeljebb 3). Választható még: Seedream 5.0 Flash (OpenRouter, kicsit olcsóbb), Qwen Image 3 (OpenRouter, éles részletek), Seedream 5.5 Kie AI-on, a két Gemini modell, és az ingyenes "Made by code". Mindegyik alatt egy sor az árral.
+- **Szabályok, mint DECISIONS 206:** nincs kredit vagy elérte a kulcs a költési limitet: azonnal megáll, egy mondattal. Valódi sebességkorlát: legfeljebb 2 újrapróba, a job összesen legfeljebb 60 másodpercet vár. Ha egy fizetős kérésre nem jön válasz, soha nem küldi újra, a többit kód rajzolja. A képjob külön sávon fut, a forgatókönyvet nem blokkolja.
+- **A szöveg és a képötlet** a user saját AI láncán megy (DeepSeek az első). AI nélkül a címből: a saját kérdése ("What Is GoHighLevel?"), utána a legerősebb szavai. A képleírás soha nem nevez meg valós személyt, márkát vagy művészt.
+- **Az ingyenes thumbnail most:** mély mező a Brand fő színében, 3 vagy 4 nagy, vastag, nagybetűs szó a Brand betűtípusával, a kulcsszó a legélénkebb Brand színű blokkon, mellette a user kivágott fotója fehér körvonallal (a gépen készül), vagy fotó nélkül egy témához illő ikon egy körben. Három elrendezés, mindhárom más. A szavak 108 és 130 pixel között, ez a YouTube 168 pixeles telefonos listáján 14 és 17 pixel: olvasható.
+- **Őszinte eredmény:** ha a fizetős modell elbukott és a kép ingyen készült, a kép alatt ott áll: "Made free, drawn by code", az okkal, és egy gomb: "Try Seedream 5.5 through OpenRouter again", ami csak azt az egy képet kéri újra. Ellenőrizve a böngészős mockban (`?nocredit=1`).
+- **Licenc napló:** minden fizetős kép bekerül az `assets_license.json`-ba (modell, prompt, ár, dátum).
+- **Valós próba:** egy Seedream 5.5 thumbnail a "How to Stop Wasting Time on Busywork" teszt címre: 62 másodperc, 0,02 USD, a szöveg "Reclaim Your Hours". Telefon méretben is jól olvasható. A ZG C2C videó thumbnailjeihez nem nyúltam.
+- **Tesztek:** npm test 840 teszt, 837 jó, 3 kihagyva, 0 hiba (a merge előtt); npm run check 0 hiba; cargo test 57 jó. Új tesztek: `runner/thumbnail-model.test.mjs`.
+- **Következő lépés:** Zoltán megnyomja a Make 3 thumbnails gombot egy valódi videón (Seedream 5.5, egy saját fotóval kb. 8 cent), és megnézi, jó-e az arc. Utána Phase 11 Instagram tétele.
 
 ## Now (2026-12-08, a jelenetterv nem bukik el apróságon, DECISIONS 213)
 
