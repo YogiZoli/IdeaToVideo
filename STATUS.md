@@ -17,7 +17,7 @@ A ZG C2C 1. lecke ("What Is GoHighLevel?") közben látott hibák javítva, nyol
 - **Avatar (7. rész, DECISIONS 212):** minden avatar klip a szavakhoz van vágva. Az 1. lecke Closing klipje 41,4 másodperc helyett 2,9: a maradék a TRIGGER klip és a záróképernyő alatt futott volna, néma mozgó fejjel. A már elkészült klipekhez "Cut to the words (free)" gomb. A "When it speaks" listában ott a nyitás, minden komment hívás, amit a narrátor mond, és a zárás. A kész komment klipek (GUIDE, COURSE, TRIGGER) látszanak lejátszóval, másikra cserélhetők (HeyGen klip vagy saját felvétel), vagy kivehetők: a narráció ingyen újra összeáll, a jelenetek maradnak. Minden klipnél Remove. Az alapértelmezett look a recept lookja; a HeyGen lista nem adta vissza, ezért "Previously created" néven jelenik meg.
 - **Videó törlése (8. rész, DECISIONS 212):** Delete gomb a ONE Video listán és a Today Latest videos listáján, egy kérdés, utána a mappa a Lomtárba kerül, soha nem törlődik véglegesen.
 - **Nyitva:** az ingyenes terv még nem tesz arcot (avatar vagy felvétel) és B-rollt a kártyák közé, csak a preset rajzolt formáit keveri.
-- **Tesztek:** TESTS_LINE
+- **Tesztek:** npm test 828 teszt, 826 jó, 2 kihagyva, 0 hiba; npm run check 0 hiba; cargo test 57 jó; a valós e2e render 56 lépése jó (25,3 s videó 61,1 s alatt); a részleges Update valós builden 1 képet készített újra 6 helyett. Az installer a worktree-ből épült, a fő checkout nsis mappájában az egyetlen fájl.
 - **Következő lépés:** Zoltán befejezi a ZG C2C 1. leckét kézzel ezekkel a javításokkal; ami ott kiderül, az jön először. Utána Phase 11 Instagram tétele.
 
 ## Now (2026-12-08, az Identity célja, DECISIONS 207 és 208, Phase 11)
