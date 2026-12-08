@@ -1,6 +1,6 @@
 <script lang="ts">
   // The order the AI chain tries the other saved keys in when the chosen AI does not
-  // answer (DECISIONS 208). Only keys that are saved take part; the rest wait at the end.
+  // answer (DECISIONS 210). Only keys that are saved take part; the rest wait at the end.
   import type { Llm } from "./api";
   import { LLM_PROVIDERS, SUGGESTED_AI_ORDER, aiOrder } from "./catalog";
 
@@ -21,7 +21,7 @@
 
 <div class="order">
   <h3>When the AI above does not answer</h3>
-  <p class="hint">The app tries your other saved keys in this order. A service that answers "no credit", "no such model" or "limit reached" is skipped for an hour and named once on the Preview tab; a busy one for 10 minutes. The suggested order: a cheap paid key first (DeepSeek), then the free ones (Groq, Gemini, Mistral, OpenRouter), then the other paid ones.</p>
+  <p class="hint">The app tries your other saved keys in this order. A service that answers "no credit", "no such model" or "limit reached" is skipped for an hour and named once on the Preview tab; a busy one for 10 minutes. The suggested order: DeepSeek first (paid, but about a cent a video), Gemini right after it, then the other free ones (Groq, Mistral, OpenRouter), then the other paid ones.</p>
   <ol>
     {#each order as id, i (id)}
       <li class:off={!keys[id] || id === llm.provider}>

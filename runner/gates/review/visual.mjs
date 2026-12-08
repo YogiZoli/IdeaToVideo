@@ -131,7 +131,7 @@ export function nextCandidate(table, i, tried) {
 
 // rebuild(): build/ again from scenes.json, with the engine's checks (the
 // caller's assemble + lint and check). llm: the scenes step's AI with its key.
-export async function visualCheck({ projectDir: dir, llm, env = process.env, language = "en", name = null, themeIsLight = false, rebuild, onProgress = () => {} }) {
+export async function visualCheck({ projectDir: dir, llm, by = null, env = process.env, language = "en", name = null, themeIsLight = false, rebuild, onProgress = () => {} }) {
   const tablePath = path.join(dir, "scenes.json");
   let table = JSON.parse(fs.readFileSync(tablePath, "utf8"));
   const sentences = JSON.parse(fs.readFileSync(path.join(dir, "sentences.json"), "utf8"));
@@ -182,6 +182,7 @@ export async function visualCheck({ projectDir: dir, llm, env = process.env, lan
   const report = {
     at: new Date().toISOString(),
     model: `${llm.provider}/${llm.model ?? "default"}`,
+    by: by ?? `${llm.provider}/${llm.model ?? "default"}`,
     checked: rows.filter((r) => r.rounds.length).length,
     passedFirst: rows.filter((r) => r.rounds[0] && r.rounds[0].fits && r.rounds[0].reads).length,
     passed: rows.filter((r) => r.rounds.length && last(r).fits && last(r).reads).length,

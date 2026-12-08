@@ -200,7 +200,7 @@ export type Track = {
   slept: number;
   /** the last check-in of the core (runner.rs) */
   pulse: { state: PulseState; at: number } | null;
-  /** the estimate rests on this computer's own earlier runs (DECISIONS 207) */
+  /** the estimate rests on this computer's own earlier runs (DECISIONS 209) */
   measured: boolean;
   /** seconds left that the runner measured itself (the render's frames per second), and when */
   realLeft: { seconds: number; at: number } | null;
@@ -273,7 +273,7 @@ export function apply(t: Track, s: Record<string, unknown>) {
   }
   if (command === "render-video" && typeof s.percent === "number") {
     setReal(t, s.percent);
-    // the stage in words and the real frames (DECISIONS 207)
+    // the stage in words and the real frames (DECISIONS 209)
     if (typeof s.words === "string") t.phase = s.words;
     const n = (x: number) => x.toLocaleString("en-US");
     if (typeof s.frame === "number" && typeof s.frames === "number" && s.frames > 0) t.count = `Frame ${n(s.frame)} of ${n(s.frames)}${typeof s.fps === "number" ? ` (${s.fps} a second)` : ""}`;
@@ -306,7 +306,7 @@ export function measure(t: Track, now: number) {
   // the runner's own count (the render's frames per second) wins over everything
   if (t.realLeft) left = Math.max(0, t.realLeft.seconds - (now - t.realLeft.at) / 1000);
   // a time left is said only when it rests on something real: a measured rate, or this
-  // computer's own earlier runs of the step; a first guess is not shown (DECISIONS 207)
+  // computer's own earlier runs of the step; a first guess is not shown (DECISIONS 209)
   const known = t.realLeft !== null || (t.real !== null && t.realFrom !== null && t.real - t.realFrom.value >= 3) || t.measured;
   if (!known) left = null;
   // the percent: a real count when there is one; by time only against this computer's own

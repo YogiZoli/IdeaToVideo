@@ -28,7 +28,7 @@
     call: { keyword: string } | null;
   };
   type Visual = {
-    checked: number; passed: number; passedFirst: number; model: string;
+    checked: number; passed: number; passedFirst: number; model: string; by?: string;
     swaps: { scene: number; from: string; to: string; problem: string; nowFits: boolean }[];
     stillFailing: { scene: number; component: string; problem: string; note: string | null }[];
   };
@@ -119,13 +119,20 @@
     if (freeOnly) return;
     const llm = llmFor(app.config, "scenes");
     let cost: string;
+    let by: string;
     try {
-      cost = (await runner<{ text: string }>("visual-estimate", { projectDir: dir, llm })).text;
+      const r = await runner<{ text: string | null; by: string | null }>("visual-estimate", { projectDir: dir, llm, keys: app.keys });
+      if (!r.text) {
+        error = "None of your saved AI keys can look at pictures (DeepSeek and Groq read text only). Add an OpenRouter or Gemini key in Settings, AI Apps.";
+        return;
+      }
+      cost = r.text;
+      by = r.by ?? describeLlm(llm);
     } catch (e) {
       error = errorText(e);
       return;
     }
-    if (!(await ask(`The AI looks at two frames of every scene and checks that the picture fits what is said and reads well. A scene that does not is swapped for the next best scene type and checked again. With ${describeLlm(llm)} this costs ${cost} from your AI key. Check the pictures?`, { title: "Check the pictures", kind: "info" }))) return;
+    if (!(await ask(`The AI looks at two frames of every scene and checks that the picture fits what is said and reads well. A scene that does not is swapped for the next best scene type and checked again. ${by} looks at the pictures (the first of your keys that can see them); this costs ${cost}. Check the pictures?`, { title: "Check the pictures", kind: "info" }))) return;
     busy = true;
     error = "";
     step = "The AI is looking at the scenes...";
@@ -145,7 +152,7 @@
   const unlisten = onProgress((p) => {
     const s = p.progress;
     if (p.command === "build-video" || p.command === "visual-check") {
-      step = ({ visual: `The AI is looking at scenes ${s.scenes ?? ""}...`, "visual-swap": `Swapping scene ${s.scene ?? ""} for a better fit...`, build: "Putting the scenes together...", lint: "Checking the video for errors...", check: "Checking layout, motion and contrast...", snapshots: `Taking ${s.frames ?? ""} stills...`, sheet: "Making the overview sheet..." } as Record<string, string>)[String(s.step)] ?? step;
+      step = ({ "vision-ai": `${s.by ?? "The AI"} is looking at the pictures...`, visual: `The AI is looking at scenes ${s.scenes ?? ""}...`, "visual-swap": `Swapping scene ${s.scene ?? ""} for a better fit...`, build: "Putting the scenes together...", lint: "Checking the video for errors...", check: "Checking layout, motion and contrast...", snapshots: `Taking ${s.frames ?? ""} stills...`, sheet: "Making the overview sheet..." } as Record<string, string>)[String(s.step)] ?? step;
     }
   });
   onDestroy(() => unlisten.then((f) => f()));
@@ -294,7 +301,7 @@
     {#if job === "visual-check"}<Progress command="visual-check" project={dir} label={step || "The AI is looking at the scenes"} />{/if}
     {#if visual && built}
       <div class="visual">
-        <p><b>Picture check:</b> {visual.passed} of {visual.checked} scenes fit what is said and read well{visual.passedFirst !== visual.passed ? ` (${visual.passedFirst} at the first look)` : ""}.</p>
+        <p><b>Picture check:</b> {visual.passed} of {visual.checked} scenes fit what is said and read well{visual.passedFirst !== visual.passed ? ` (${visual.passedFirst} at the first look)` : ""}. Checked by {visual.by ?? visual.model}.</p>
         {#if visual.swaps.length}
           <ul>
             {#each visual.swaps as w (w.scene)}<li>Scene {w.scene}: swapped from {w.from} to {w.to}, because {w.problem}{w.nowFits ? "" : " (still not ideal)"}.</li>{/each}

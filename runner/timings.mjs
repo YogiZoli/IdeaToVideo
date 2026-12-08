@@ -24,7 +24,7 @@ export const DEFAULTS = {
   remix: { perUnit: 6, min: 5 }, // per music change (a new mix)
   avatar: { perUnit: 15, min: 90 }, // per second of avatar clips (HeyGen renders)
   render: { perUnit: 1.5, min: 20 }, // retired 2026-12-08: disk capture, setup counted per second (an 11 minute video said 38 minutes)
-  // DECISIONS 207: streaming capture; the setup (about 45 s) is counted once, not per second of video
+  // DECISIONS 209: streaming capture; the setup (about 45 s) is counted once, not per second of video
   "render-stream": { perUnit: 1.2, min: 20, fixed: 45 }, // per second of video, Standard (30 frames a second)
   "render-draft": { perUnit: 0.6, min: 20, fixed: 45 }, // per second of video, Draft (15 frames a second)
   "brand-preview": { perUnit: 3, min: 12 }, // per scene of the sample (5 scenes: 15 s, measured 2026-10-02)
@@ -83,7 +83,7 @@ export function recordTiming(step, seconds, units, { env = process.env } = {}) {
 export async function timed(step, units, emit, fn, { env = process.env } = {}) {
   const expect = expectSeconds(step, units, { env });
   // measured: this computer has done this step before, so the number is its own, not a guess
-  // (DECISIONS 207: the bar shows a time left only when it rests on something real)
+  // (DECISIONS 209: the bar shows a time left only when it rests on something real)
   emit({ event: "progress", step: "estimate", timing: step, expectSeconds: expect, measured: wasMeasured(step, { env }) });
   const t0 = Date.now();
   const r = await fn();

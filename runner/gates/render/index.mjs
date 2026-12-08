@@ -16,7 +16,7 @@ import { percentOf } from "../../tools.mjs";
 // 2026-10-05). Every captured frame is printed ("Streaming frame 3817/3848"):
 // that is the real progress. Setup 0-3%, frames 3-95%, assembling 96%.
 // Only a frame line counts as frames: "Extracting video frames 1/5" counts the
-// video files, which on 2026-12-07 pushed the bar to 95% in one second (DECISIONS 207).
+// video files, which on 2026-12-07 pushed the bar to 95% in one second (DECISIONS 209).
 export function renderPercent(line) {
   const f = /(?:streaming|capturing|encoding)\s+frame\s+(\d+)\s*\/\s*(\d+)/i.exec(line);
   if (f && Number(f[2]) > 0) return { percent: Math.min(95, Math.round(3 + (92 * Number(f[1])) / Number(f[2]))), frame: Number(f[1]), frames: Number(f[2]) };
@@ -27,7 +27,7 @@ export function renderPercent(line) {
   return pct === null ? null : { percent: Math.min(3, Math.round(pct / 10)) };
 }
 
-// ---- the render's real progress (DECISIONS 207) -----------------------------------------
+// ---- the render's real progress (DECISIONS 209) -----------------------------------------
 // Off a terminal the engine prints one machine line per stage change and per frame batch:
 //   @hf-progress {"code":"capture","done":812,"total":20572,"pct":27}
 // The codes: compile, extract_video (done/total: video files), process_audio, start_browsers
@@ -154,7 +154,7 @@ export function renderTemp(env = process.env) {
   return dir;
 }
 
-// The engine's switches for every render (DECISIONS 207): frames go straight into the video
+// The engine's switches for every render (DECISIONS 209): frames go straight into the video
 // file (streaming capture), also with several recorders at once, so no 40 GB of pictures.
 export const RENDER_ENV = { HF_CAPTURE_PARALLEL_STREAM: "true" };
 // A draft has half the frames of the video (15 a second): about twice as fast, for checking.

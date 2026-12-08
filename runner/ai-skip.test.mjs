@@ -1,4 +1,4 @@
-// The AI chain's skip list (DECISIONS 208): a service that answered "no credit", "no such
+// The AI chain's skip list (DECISIONS 210): a service that answered "no credit", "no such
 // model" or "quota used up" is not asked again in the next steps, and the user is told once.
 import test from "node:test";
 import assert from "node:assert/strict";

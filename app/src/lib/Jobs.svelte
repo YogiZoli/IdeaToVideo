@@ -10,7 +10,7 @@
   import { lidState } from "./progressInfo";
   import { pilots, work, track, measure, startWork } from "./work.svelte";
   startWork();
-  // each job its own bar and state, apart from the others (DECISIONS 207)
+  // each job its own bar and state, apart from the others (DECISIONS 209)
   function rowState(j: Job): { text: string; percent: number | null } {
     if (j.state === "waiting") return { text: j.waitingFor ?? "Waiting for its turn", percent: null };
     const t = track(j.project, j.command);

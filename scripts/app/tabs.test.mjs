@@ -53,7 +53,7 @@ test("the render bar follows the frames and does not promise the end after the s
   assert.ok(m.left > 150 && m.left < 250, `left ${m.left}`);
 });
 
-test("a first time step shows no time left and no made-up percent; the render's own count wins (DECISIONS 207)", () => {
+test("a first time step shows no time left and no made-up percent; the render's own count wins (DECISIONS 209)", () => {
   const t = fresh("make-scenes", null);
   apply(t, { step: "estimate", expectSeconds: 100 });
   let m = measure(t, t.started + 50000);

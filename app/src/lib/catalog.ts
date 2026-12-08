@@ -13,15 +13,15 @@ export const LLM_PROVIDERS: Provider[] = [
   { id: "openrouter", label: "OpenRouter", model: "free", keyUrl: "https://openrouter.ai/keys", note: "One key, many models. Free models need no credit: 50 answers a day, 20 a minute, 1,000 a day after a one time 10 USD purchase. A free model that is gone is skipped by itself." },
   { id: "claude", label: "Claude", model: "claude-sonnet-5-5", keyUrl: "https://console.anthropic.com/settings/keys" },
   { id: "openai", label: "ChatGPT (OpenAI API)", model: "", keyUrl: "https://platform.openai.com/api-keys", note: "Type the model name you want to use." },
-  { id: "deepseek", label: "DeepSeek", model: "deepseek-chat", keyUrl: "https://platform.deepseek.com/api_keys", note: "Paid, but cheap: a whole video's texts cost about one cent. The suggested first choice." },
+  { id: "deepseek", label: "DeepSeek", model: "deepseek-chat", keyUrl: "https://platform.deepseek.com/api_keys", note: "Paid, but cheap: one video's texts cost about 2 to 3 cents. The first AI for every text job once its key is saved. It cannot read pictures: the picture check uses another key." },
   { id: "grok", label: "Grok (xAI)", model: "", keyUrl: "https://console.x.ai", note: "Type the model name you want to use." },
   { id: "groq", label: "Groq", model: "openai/gpt-oss-120b", keyUrl: "https://console.groq.com/keys", note: "Free, no card: about 1,000 answers a day per model, 30 a minute. Fast. Good for scenes and small texts." },
   { id: "mistral", label: "Mistral", model: "mistral-small-latest", keyUrl: "https://console.mistral.ai/api-keys", note: "Free Experiment plan: needs a phone number, low limits, and Mistral may use what you send to train its models." },
 ];
 
-/** The order the AI chain tries the other keys in when Settings saved none (DECISIONS 208):
+/** The order the AI chain tries the other keys in when Settings saved none (DECISIONS 210):
  *  a cheap paid key first, then the free ones, then the other paid ones. Mirrors keys.rs AI_NAMES. */
-export const SUGGESTED_AI_ORDER = ["deepseek", "groq", "gemini", "mistral", "openrouter", "claude", "openai", "grok"];
+export const SUGGESTED_AI_ORDER = ["deepseek", "gemini", "groq", "mistral", "openrouter", "claude", "openai", "grok"];
 export function aiOrder(saved: string[] | undefined): string[] {
   const out: string[] = [];
   for (const id of saved ?? []) if (SUGGESTED_AI_ORDER.includes(id) && !out.includes(id)) out.push(id);
@@ -32,7 +32,15 @@ export function aiOrder(saved: string[] | undefined): string[] {
 // The models offered per provider (DECISIONS 89), the strongest first, and
 // the efforts each takes. A provider without a list, or "Other model", takes
 // any model name. Claude's list mirrors runner/providers/claude.mjs.
-export type ModelChoice = { id: string; label: string; efforts: string[] };
+export type ModelChoice = { id: string; label: string; efforts: string[]; price?: string; sees?: boolean };
+
+// A plain price line (DECISIONS 211): USD per million tokens in and out, and what one video's
+// texts cost (about 60,000 tokens read and 20,000 written: script, scene plan, research, titles).
+function priced(inUsd: number, outUsd: number, sees: boolean): { price: string; sees: boolean } {
+  const cents = (inUsd * 0.06 + outUsd * 0.02) * 100;
+  const video = cents < 1 ? "less than a cent" : `about ${Math.round(cents)} cent${Math.round(cents) === 1 ? "" : "s"}`;
+  return { price: `${inUsd} USD per million tokens read, ${outUsd} written: one video's texts cost ${video}.${sees ? " Reads pictures too." : " Text only."}`, sees };
+}
 const ALL_EFFORTS = ["low", "medium", "high", "xhigh", "max"];
 const LMH = ["low", "medium", "high"];
 export const MODEL_CHOICES: Record<string, ModelChoice[]> = {
@@ -50,8 +58,19 @@ export const MODEL_CHOICES: Record<string, ModelChoice[]> = {
   openrouter: [
     { id: "free", label: "Best free model (DeepSeek, Qwen or Gemma, whichever is free today)", efforts: [] },
     { id: "openrouter/auto", label: "OpenRouter Auto (paid, needs credit)", efforts: LMH },
+    // The strong Chinese models, one OpenRouter key (Zoltan, 2026-12-08, DECISIONS 211). Prices from
+    // OpenRouter's own model list, read 2026-12-08; they need credit on the OpenRouter account.
+    { id: "qwen/qwen4-max", label: "Qwen4 Max (Alibaba), strong", efforts: LMH, ...priced(1.43, 4.28, true) },
+    { id: "qwen/qwen3.8-flash", label: "Qwen3.8 Flash (Alibaba), cheap", efforts: LMH, ...priced(0.15, 0.47, true) },
+    { id: "moonshotai/kimi-k3.1-pro", label: "Kimi K3.1 Pro (Moonshot), strong", efforts: LMH, ...priced(0.25, 8.1, true) },
+    { id: "z-ai/glm-5.4", label: "GLM 5.4 (Zhipu), strong", efforts: LMH, ...priced(1.4, 4.4, true) },
+    { id: "z-ai/glm-5.3-flash", label: "GLM 5.3 Flash (Zhipu), very cheap", efforts: LMH, ...priced(0.04, 0.08, true) },
+    { id: "minimax/minimax-m4", label: "MiniMax M4, strong", efforts: LMH, ...priced(0.8, 3.1, true) },
+    { id: "minimax/minimax-m3.1-flash", label: "MiniMax M3.1 Flash, cheap", efforts: LMH, ...priced(0.15, 0.6, true) },
+    { id: "qwen/qwen3-vl-30b-a3b-instruct", label: "Qwen3 VL 30B (Alibaba), for the picture check", efforts: [], ...priced(0.15, 0.6, true) },
+    { id: "z-ai/glm-4.6v", label: "GLM 4.6V (Zhipu), for the picture check", efforts: [], ...priced(0.3, 0.9, true) },
   ],
-  deepseek: [{ id: "deepseek-chat", label: "DeepSeek Chat", efforts: [] }],
+  deepseek: [{ id: "deepseek-chat", label: "DeepSeek Chat", efforts: [], ...priced(0.28, 0.42, false) }],
 };
 // providers whose typed-in model names may take an effort
 const OPEN_EFFORTS: Record<string, string[]> = { openai: LMH, openrouter: LMH, gemini: LMH, claude: ALL_EFFORTS };

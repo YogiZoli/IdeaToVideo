@@ -5,7 +5,7 @@
 // image model, which draws no text at all. The app places the words itself,
 // in the Identity's font (compose.mjs).
 
-import { chat, extractJson } from "../providers/llm.mjs";
+import { chat, extractJson, savedKeys } from "../providers/llm.mjs";
 import { estimateUsd } from "../providers/prices.mjs";
 import { IDEAS_MODEL } from "./models.mjs";
 
@@ -69,7 +69,10 @@ const normalize = (x) => {
 
 // [{ words, accent, picture }] x count. One repair round, as the packaging.
 export async function writeIdeas({ apiKey, fetchImpl, title, hook, audience, language = "en", count = 3, onProgress = () => {} }) {
-  const llm = { provider: "gemini", model: IDEAS_MODEL, effort: "low", apiKey, fetchImpl };
+  // DECISIONS 211: DeepSeek writes the words when its key is saved, the Gemini key after it
+  const ds = savedKeys().find((k) => k.provider === "deepseek");
+  const gemini = { provider: "gemini", model: IDEAS_MODEL, effort: "low", apiKey, fetchImpl };
+  const llm = ds ? { provider: "deepseek", model: "deepseek-chat", effort: null, apiKey: ds.apiKey, fetchImpl, fallbacks: [{ provider: "gemini", model: IDEAS_MODEL, apiKey }] } : gemini;
   const messages = [
     { role: "system", content: SYSTEM },
     { role: "user", content: `DATA\n${JSON.stringify(dataOf({ title, hook, audience, language, count }), null, 1)}\nEND DATA\n\nWrite ${count} ideas now. JSON only.` },

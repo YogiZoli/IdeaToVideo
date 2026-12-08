@@ -112,9 +112,10 @@ pub fn delete(name: &str, scope: Scope) -> Result<(), String> {
 /// Identity's own key first, then the App key. `app_only` skips the
 /// Identity's key (the App settings page tests the App key).
 /// The AI services, in the order the chain tries them after the configured one, unless
-/// Settings saved an order of its own (`llm.order`, DECISIONS 208): the suggested order, a
-/// cheap paid key first, then the free ones, then the other paid ones.
-pub const AI_NAMES: &[&str] = &["deepseek", "groq", "gemini", "mistral", "openrouter", "claude", "openai", "grok"];
+/// Settings saved an order of its own (`llm.order`, DECISIONS 210): the suggested order, a
+/// cheap paid key first (DeepSeek), Gemini right after it (DECISIONS 211), then the other free
+/// ones, then the other paid ones.
+pub const AI_NAMES: &[&str] = &["deepseek", "gemini", "groq", "mistral", "openrouter", "claude", "openai", "grok"];
 
 /// The chain's order: the saved one first (only known names, once each), then the rest.
 pub fn ai_order(saved: &[String]) -> Vec<&'static str> {
@@ -294,6 +295,7 @@ mod tests {
         let saved = vec!["groq".to_string(), "nonsense".to_string(), "gemini".to_string(), "groq".to_string()];
         let o = ai_order(&saved);
         assert_eq!(&o[..3], &["groq", "gemini", "deepseek"]);
+        assert_eq!(&AI_NAMES[..2], &["deepseek", "gemini"], "Gemini right after DeepSeek (DECISIONS 211)");
         assert_eq!(o.len(), AI_NAMES.len());
         assert_eq!(ai_order(&[]), AI_NAMES.to_vec());
     }

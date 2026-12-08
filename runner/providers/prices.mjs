@@ -16,8 +16,20 @@ export const PRICES = {
   "gemini-3.5-flash": { in: 1.5, out: 9, guess: true },
   "gemini-3.8-flash": { in: 0.75, out: 3.75, guess: true },
   "gemini-3.1-flash-lite": { in: 0.25, out: 1.5, guess: true },
+  // DeepSeek's own API (OpenRouter's list for the same model, 2026-12-08, DECISIONS 211)
+  "deepseek-chat": { in: 0.28, out: 0.42, guess: true },
+  // through OpenRouter, from its own model list, read 2026-12-08 (DECISIONS 211)
+  "qwen/qwen4-max": { in: 1.43, out: 4.28 },
+  "qwen/qwen3.8-flash": { in: 0.15, out: 0.47 },
+  "moonshotai/kimi-k3.1-pro": { in: 0.25, out: 8.1 },
+  "z-ai/glm-5.4": { in: 1.4, out: 4.4 },
+  "z-ai/glm-5.3-flash": { in: 0.04, out: 0.08 },
+  "minimax/minimax-m4": { in: 0.8, out: 3.1 },
+  "minimax/minimax-m3.1-flash": { in: 0.15, out: 0.6 },
+  "qwen/qwen3-vl-30b-a3b-instruct": { in: 0.15, out: 0.6 },
+  "z-ai/glm-4.6v": { in: 0.3, out: 0.9 },
 };
-const PROVIDER_DEFAULT = { claude: "claude-sonnet-5-5", gemini: "gemini-3.5-flash" };
+const PROVIDER_DEFAULT = { claude: "claude-sonnet-5-5", gemini: "gemini-3.5-flash", deepseek: "deepseek-chat" };
 // Providers without a list here (OpenRouter, OpenAI, DeepSeek, Grok): a mid
 // price, a guess, so the user still sees an order of size.
 const UNKNOWN = { in: 2, out: 10, guess: true };

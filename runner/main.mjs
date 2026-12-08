@@ -10,7 +10,8 @@
 
 import fs from "node:fs";
 import path from "node:path";
-import { testKey, PROVIDERS, onLlmEvent, setOtherKeys, LlmError, useSkipEnv } from "./providers/llm.mjs";
+import { testKey, PROVIDERS, onLlmEvent, setOtherKeys, LlmError, useSkipEnv, savedKeys } from "./providers/llm.mjs";
+import { visionChain, visionLabel, VISION_FALLBACK } from "./providers/vision.mjs";
 import { DeadlineError, aiStepSeconds, aiTries, withDeadline, firstInTime } from "./deadline.mjs";
 import { videoLanguages, needsTranslation, voiceProblem, speakersOf, LANGUAGE_LABELS, CHECKED_ON } from "./language/index.mjs";
 import { sourceUnits, translationOf, saveTranslation, aiTranslate } from "./language/translate.mjs";
@@ -164,7 +165,7 @@ const aiNotes = [];
 useSkipEnv(process.env);
 onLlmEvent((e) => {
   if (e.step === "ai-used") aiNotes.push(`${e.firstLabel} did not answer, so ${e.label} did this step.`);
-  // a service the skip list holds back is named once (DECISIONS 208)
+  // a service the skip list holds back is named once (DECISIONS 210)
   if (e.step === "skip-provider" && e.message) aiNotes.push(e.message);
   emit({ event: "progress", ...e });
 });
@@ -1401,9 +1402,14 @@ const commands = {
   // Gate 4: build the video from the approved scene table, lint + check, and
   // the contact sheet (review/contact.png) to approve before the render.
   // The visual check's price, before it runs (DECISIONS 130).
-  "visual-estimate": async ({ projectDir, llm }) => {
-    const e = estimateVisual({ projectDir, llm });
-    return { estimate: e, text: usdText(e) };
+  // `keys`: which keys are saved (never their values): the picture check takes the first that
+  // can see pictures (DECISIONS 211), and the price is that one's
+  "visual-estimate": async ({ projectDir, llm, keys = null }) => {
+    const saved = keys ? Object.keys(keys).filter((k) => keys[k]).map((provider) => ({ provider, apiKey: "saved" })) : [];
+    const chain = keys ? visionChain({ provider: llm.provider, model: llm.model, apiKey: keys[llm.provider] ? "saved" : "" }, saved) : [llm];
+    if (!chain.length) return { estimate: null, text: null, by: null };
+    const e = estimateVisual({ projectDir, llm: chain[0] });
+    return { estimate: e, text: usdText(e), by: keys ? visionLabel(chain[0]) : null };
   },
   "visual-report": async ({ projectDir }) => ({ report: visualReport(projectDir) }),
 
@@ -1415,11 +1421,17 @@ const commands = {
     const project = loadProject(projectDir);
     if (!fs.existsSync(path.join(projectDir, "build", "index.html"))) throw new Error("Build the preview first.");
     const onProgress = (p) => emit({ event: "progress", ...p });
-    const ai = { provider: llm.provider, model: llm.model, effort: llm.effort ?? null, apiKey: key() };
-    appendLog(projectDir, `review: visual check with ${ai.provider}/${ai.model || "default model"}`);
+    // DECISIONS 211: the first saved key that can see pictures (DeepSeek cannot), said on screen
+    const chain = visionChain({ provider: llm.provider, model: llm.model, apiKey: key() }, savedKeys());
+    if (!chain.length) throw new Error("None of your saved AI keys can look at pictures (DeepSeek and Groq read text only). Add an OpenRouter or Gemini key in Settings, AI Apps, or leave the picture check off.");
+    const ai = { ...chain[0], effort: null, fallbacks: chain.slice(1), fallbackModels: VISION_FALLBACK[chain[0].provider] };
+    const by = visionLabel(chain[0]);
+    onProgress({ step: "vision-ai", by, message: `The picture check uses ${by}.` });
+    appendLog(projectDir, `review: visual check with ${by}`);
     const report = await visualCheck({
       projectDir,
       llm: ai,
+      by,
       language: project.language,
       name: typeof look === "object" ? look?.name ?? null : null,
       themeIsLight: isLightLook(look),

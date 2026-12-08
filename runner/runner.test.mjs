@@ -202,7 +202,7 @@ test("effort reaches the OpenAI-compatible providers in their own field", async 
   assert.equal(f.calls[2].body.reasoning, undefined);
 });
 
-test("chat picks a model itself when the provider has no default, and asks for a key (DECISIONS 208)", async () => {
+test("chat picks a model itself when the provider has no default, and asks for a key (DECISIONS 210)", async () => {
   const urls = [];
   const f = async (url) => {
     urls.push(String(url));

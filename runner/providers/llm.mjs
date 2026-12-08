@@ -29,16 +29,16 @@ export const PROVIDERS = {
   openai: { label: "ChatGPT (OpenAI API)", baseUrl: "https://api.openai.com/v1/", model: null, jsonMode: true },
   deepseek: { label: "DeepSeek", baseUrl: "https://api.deepseek.com/", model: "deepseek-chat", jsonMode: true },
   grok: { label: "Grok (xAI)", baseUrl: "https://api.x.ai/v1/", model: null, jsonMode: true },
-  // Free tiers, checked 2026-12-08 (DECISIONS 208). Groq: no card, about 1,000 requests a day
+  // Free tiers, checked 2026-12-08 (DECISIONS 210). Groq: no card, about 1,000 requests a day
   // per model; models are retired often, so the next one takes over. Mistral: the free
   // Experiment plan, a phone number and no card; Mistral may train on what is sent.
   groq: { label: "Groq", baseUrl: "https://api.groq.com/openai/v1/", model: "openai/gpt-oss-120b", jsonMode: true, fallbackModels: ["openai/gpt-oss-120b", "qwen/qwen3.8-27b", "openai/gpt-oss-20b"] },
   mistral: { label: "Mistral", baseUrl: "https://api.mistral.ai/v1/", model: "mistral-small-latest", jsonMode: true, fallbackModels: ["mistral-small-latest", "ministral-8b-latest"] },
 };
 
-/** The order the app suggests (DECISIONS 208): a cheap paid key first (DeepSeek lasts long on a
+/** The order the app suggests (DECISIONS 210): a cheap paid key first (DeepSeek lasts long on a
  * few dollars), then the free ones that answer most often, then the other paid ones. */
-export const SUGGESTED_ORDER = ["deepseek", "groq", "gemini", "mistral", "openrouter", "claude", "openai", "grok"];
+export const SUGGESTED_ORDER = ["deepseek", "gemini", "groq", "mistral", "openrouter", "claude", "openai", "grok"];
 
 // ---- OpenRouter's free models (DECISIONS 199) ---------------------------------------------
 // OpenRouter lists its models publicly; a model whose id ends in ":free" costs nothing (50 requests a
@@ -87,7 +87,7 @@ export class LlmError extends Error {
     // a 429 that says the quota is used up (readLimit, DECISIONS 206): the next model may still
     // answer (Gemini counts per model), but no wait and no second try helps this one
     this.quota = quota;
-    // this model is gone (a free model OpenRouter still lists, DECISIONS 208): the next one may answer
+    // this model is gone (a free model OpenRouter still lists, DECISIONS 210): the next one may answer
     this.nextModel = false;
     // no model could be found for the provider
     this.noModel = false;
@@ -143,7 +143,7 @@ export function friendlyError(label, status, body) {
   return `${label} answered with HTTP ${status}.`;
 }
 
-// ---- the skip list (DECISIONS 208) ------------------------------------------------------------
+// ---- the skip list (DECISIONS 210) ------------------------------------------------------------
 // On 2026-12-07 every step asked the same dead services again and again: Gemini overloaded on
 // every model, a free OpenRouter model that no longer exists (404), DeepSeek with no balance (402),
 // OpenAI and Grok with no model picked. Now a service that answered like that is skipped: a
@@ -246,7 +246,7 @@ const why = (err) => (err.status ? `HTTP ${err.status}` : "no connection");
 async function chatProvider(opts) {
   const p = PROVIDERS[opts.provider];
   const first = opts.model || p?.model;
-  const models = [first, ...(opts.noFallback ? [] : (p?.fallbackModels ?? []).filter((m) => m !== first))];
+  const models = [first, ...(opts.noFallback ? [] : (opts.fallbackModels ?? p?.fallbackModels ?? []).filter((m) => m !== first))];
   const waits = opts.patient === false || opts.noFallback ? [] : ROUND_WAITS;
   const sleep = opts.sleep ?? defaultSleep;
   let last;
@@ -289,7 +289,7 @@ export function setOtherKeys(list) {
 
 // A provider without a default model (OpenAI, Grok): the newest chat model its own list names.
 const NOT_CHAT = /image|audio|realtime|embedding|tts|whisper|transcribe|moderation|vision|search|dall-e|sora|codex/i;
-// DECISIONS 208: the newest of the provider's fast, cheap chat models (mini, fast, flash) when it
+// DECISIONS 210: the newest of the provider's fast, cheap chat models (mini, fast, flash) when it
 // has one, else its newest chat model; remembered per provider, so Settings never says "Pick a model".
 export function bestDefault(list) {
   const chat = list.filter((m) => typeof m?.id === "string" && !NOT_CHAT.test(m.id) && /^(gpt|grok|o\d)/i.test(m.id) && !/preview|\d{4}-\d{2}-\d{2}|latest$/i.test(m.id));
@@ -351,7 +351,7 @@ export async function pickModel({ provider, apiKey, fetchImpl = fetch, timeoutMs
 // service first; only when all of them failed the configured one gets its long wait.
 export async function chat(opts) {
   const all = opts.noFallback || opts.patient === false || opts.once ? [] : (opts.fallbacks ?? otherKeys).filter((k) => k.provider !== opts.provider);
-  // the skip list (DECISIONS 208): a key test and a single try ask the service itself
+  // the skip list (DECISIONS 210): a key test and a single try ask the service itself
   const useSkips = !(opts.noFallback || opts.patient === false || opts.once);
   const skip = useSkips ? readSkip() : {};
   const live = all.filter((k) => !skip[k.provider]);
@@ -393,7 +393,7 @@ export async function chat(opts) {
     report({ step: "fallback-provider", from: opts.provider, to: other.provider, status: first?.status, message: `${tried[0] ?? firstLabel} did not answer, so ${label} is trying.` });
     try {
       const model = other.model ?? (await pickModel({ provider: other.provider, apiKey: other.apiKey, fetchImpl: opts.fetchImpl ?? fetch }));
-      const text = await chatProvider({ ...opts, provider: other.provider, apiKey: other.apiKey, model, effort: null, patient: false, claudeClient: opts.claudeClient });
+      const text = await chatProvider({ ...opts, provider: other.provider, apiKey: other.apiKey, model, effort: null, patient: false, claudeClient: opts.claudeClient, fallbackModels: undefined });
       if (useSkips) clearSkip(other.provider);
       report({ step: "ai-used", from: opts.provider, to: other.provider, label, firstLabel });
       return { text };
@@ -455,7 +455,7 @@ async function chatOnce({ provider, apiKey, model, effort = null, messages, json
   if (!p) throw new LlmError(`Unknown provider: ${provider}`);
   if (!apiKey) throw new LlmError(`No API key set for ${p.label}. Add it in Settings.`);
   let useModel = model || p.model;
-  // no model set (OpenAI, Grok): the provider's own list gives one (DECISIONS 208)
+  // no model set (OpenAI, Grok): the provider's own list gives one (DECISIONS 210)
   if (!useModel) useModel = await pickModel({ provider, apiKey, fetchImpl });
   const free = isFreeChoice(provider, useModel);
   if (free) useModel = await freeModel(useModel, fetchImpl);
@@ -514,7 +514,7 @@ async function chatOnce({ provider, apiKey, model, effort = null, messages, json
     const quota = readLimit(res.status, text, res.headers).kind === "quota";
     const retryable = !quota && (res.status === 429 || res.status >= 500);
     lastError = new LlmError(quota ? quotaText(p.label) : friendlyError(p.label, res.status, text), { status: res.status, retryable, quota });
-    // a free model OpenRouter still lists but no longer serves: the next free one (DECISIONS 208)
+    // a free model OpenRouter still lists but no longer serves: the next free one (DECISIONS 210)
     if (res.status === 404 && (free || p.fallbackModels?.length)) {
       lastError.nextModel = true;
       report({ step: "model-gone", provider, model: useModel, status: 404 });
@@ -580,7 +580,7 @@ export const searchChat = (opts) => chatProvider({ ...opts, once: searchOnce });
 export async function testKey(opts) {
   // No tight max_tokens: reasoning models (Gemini 3.x) spend a small budget on
   // thinking and return empty content. A 200 already proves key and model.
-  // No model saved (OpenAI, Grok): the app picks one itself and says which (DECISIONS 208).
+  // No model saved (OpenAI, Grok): the app picks one itself and says which (DECISIONS 210).
   const p = PROVIDERS[opts.provider];
   const model = opts.model || p.model || (await pickModel({ provider: opts.provider, apiKey: opts.apiKey, fetchImpl: opts.fetchImpl ?? fetch, fresh: true }));
   await chat({ ...opts, model, messages: [{ role: "user", content: "Reply with the single word OK." }], allowEmpty: true, temperature: 0, patient: false });

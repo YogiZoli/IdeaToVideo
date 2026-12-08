@@ -74,7 +74,7 @@ export function childEnv({ env = process.env, browser, platform = process.platfo
     });
   }
   if (browser) out.HYPERFRAMES_BROWSER_PATH = browser;
-  // engine switches a caller asks for (the render's streaming capture, DECISIONS 207)
+  // engine switches a caller asks for (the render's streaming capture, DECISIONS 209)
   for (const [k, v] of Object.entries(extra)) if (v !== undefined && v !== null) out[k] = String(v);
   return out;
 }
@@ -145,7 +145,7 @@ export function runHyperframes(args, { env = process.env, cwd, browser, onLine =
   fs.mkdirSync(hfHome(env), { recursive: true });
   return new Promise((resolve, reject) => {
     const child = spawn(process.execPath, [bin, ...args], { cwd: cwd ?? engineDir(env), env: childEnv({ env, browser, extra: extraEnv }), windowsHide: true, signal });
-    // A render runs below normal priority (DECISIONS 207): its browsers are started by this
+    // A render runs below normal priority (DECISIONS 209): its browsers are started by this
     // process later and take its priority over (Windows and Unix alike), so the window, the
     // small reads and other videos still get the computer while a long render runs. On
     // 2026-12-07 every read took 6 to 39 s during a render at normal priority.

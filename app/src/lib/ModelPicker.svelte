@@ -67,6 +67,7 @@
     {/if}
   </label>
 </div>
+{#if choices.find((m) => m.id === value.model)?.price}<p class="hint">{choices.find((m) => m.id === value.model)?.price}</p>{/if}
 {#if keys && !keys[value.provider]}<p class="hint">No {LLM_PROVIDERS.find((p) => p.id === value.provider)?.label} key yet: add it in Settings, Connections.</p>{/if}
 
 <style>

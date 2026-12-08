@@ -21,7 +21,7 @@ pub const LOCAL_HEAVY_LIMIT: usize = 1;
 
 const LOCAL_HEAVY: &[&str] = &["build-video", "check-video", "avatar-layout", "brand-preview", "motion-preview", "broll-auto-find", "broll-auto-find-checked"];
 
-/// The render has its own lane (DECISIONS 207): it runs below normal priority, so a preview of
+/// The render has its own lane (DECISIONS 209): it runs below normal priority, so a preview of
 /// another video can be built and checked while a long render records its frames. Two renders
 /// still go one at a time. The picture check is an AI job now (on request only, with a time
 /// cap), not local heavy work: on 2026-12-07 it held the render back for 15 minutes.
@@ -306,7 +306,7 @@ mod tests {
 
     #[test]
     fn classes() {
-        assert_eq!(class_of("render-video", None), Class::Render, "the render has its own lane (DECISIONS 207)");
+        assert_eq!(class_of("render-video", None), Class::Render, "the render has its own lane (DECISIONS 209)");
         assert_eq!(class_of("build-video", None), Class::LocalHeavy);
         assert_eq!(class_of("brand-preview", None), Class::LocalHeavy, "the Brand preview renders stills");
         assert_eq!(class_of("motion-preview", None), Class::LocalHeavy, "the Motion preview renders a video");
@@ -419,7 +419,7 @@ mod tests {
 
     #[test]
     fn a_preview_builds_while_another_video_renders() {
-        // DECISIONS 207: one video renders, the next one's preview is built meanwhile
+        // DECISIONS 209: one video renders, the next one's preview is built meanwhile
         let jobs = Arc::new(Jobs::default());
         let render = jobs.start(info("render-video", "/p/A"), class_of("render-video", None), &mut |_| {}).unwrap();
         let mut waited = false;

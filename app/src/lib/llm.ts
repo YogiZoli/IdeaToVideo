@@ -11,7 +11,7 @@
 // Pure functions, no Tauri imports.
 
 import type { Config, Llm, StepLlm, LlmStep } from "./api";
-import { LLM_PROVIDERS, modelChoices, effortChoices, EFFORT_LABELS } from "./catalog";
+import { LLM_PROVIDERS, SUGGESTED_AI_ORDER, modelChoices, effortChoices, EFFORT_LABELS } from "./catalog";
 
 export const STEPS: { id: LlmStep; label: string; hint: string }[] = [
   { id: "script", label: "Script", hint: "Writing the script and the natural voice. The most demanding step." },
@@ -34,8 +34,9 @@ export function llmFor(config: Pick<Config, "llm"> | null | undefined, step: Llm
  */
 export function aiWithKey(l: StepLlm, keys: Record<string, boolean>): StepLlm | null {
   if (keys[l.provider]) return l;
-  const other = LLM_PROVIDERS.find((p) => keys[p.id]);
-  return other ? { provider: other.id, model: modelChoices(other.id)[0]?.id ?? "", effort: null } : null;
+  // the suggested order (DECISIONS 211): DeepSeek, then Gemini, then the others
+  const other = SUGGESTED_AI_ORDER.map((id) => LLM_PROVIDERS.find((p) => p.id === id)).find((p) => p && keys[p.id]);
+  return other ? { provider: other.id, model: modelChoices(other.id)[0]?.id ?? other.model, effort: null } : null;
 }
 
 /** "Claude Opus 5.5, High effort", "Gemini 3.5 Flash". */

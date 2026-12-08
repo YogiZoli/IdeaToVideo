@@ -7,6 +7,7 @@
 // Identities (identities/<id>/identity.json). The UI merges the two into the
 // effective settings the gates read (app/src/lib/identity.ts).
 
+mod ai_default;
 mod backup;
 mod brand;
 mod config;
@@ -297,7 +298,8 @@ fn allow_media(app: &AppHandle, projects: &Path) {
 /// and the list, the plan, folders, and where keys are saved.
 #[tauri::command(async)]
 fn app_state(app: AppHandle) -> Result<Value, String> {
-    let cfg = load_app_config(&app)?;
+    let mut cfg = load_app_config(&app)?;
+    deepseek_first(&app, &mut cfg);
     let all = identity::list(&config_dir(&app)?);
     let current = active(cfg.as_ref(), &all);
     let root = projects_dir(&app, cfg.as_ref())?;
@@ -325,6 +327,30 @@ fn app_state(app: AppHandle) -> Result<Value, String> {
         "backupRoot": backup_root,
         "log": app.state::<Core>().log.status(),
     }))
+}
+
+/// DECISIONS 211: the first start with a DeepSeek key moves every text job of the App and of
+/// every Identity to DeepSeek, once. A file that cannot be written only waits for the next start.
+fn deepseek_first(app: &AppHandle, cfg: &mut Option<Value>) {
+    let Some(c) = cfg.as_mut() else { return };
+    if !ai_default::wanted(c) || !matches!(keys::resolve("deepseek", None, true), Ok(Some(_))) {
+        return;
+    }
+    let Ok(dir) = config_dir(app) else { return };
+    for mut ident in identity::list(&dir) {
+        if let Some(llm) = ident.get_mut("llm") {
+            ai_default::to_deepseek(llm);
+            if identity::save(&dir, &ident).is_err() {
+                return;
+            }
+        }
+    }
+    let mut next = c.clone();
+    ai_default::apply_app(&mut next);
+    let Ok(path) = config_path(app) else { return };
+    if config::write_atomic(&path, serde_json::to_string_pretty(&next).unwrap_or_default().as_bytes()).is_ok() {
+        *c = next;
+    }
 }
 
 fn with_notice(mut state: Value, notice: Option<String>) -> Value {
@@ -749,7 +775,7 @@ async fn run_runner(app: AppHandle, command: String, mut request: Value) -> Resu
     };
     let auto = AUTO_BACKUP_AFTER.contains(&command.as_str()) && backup::auto(cfg.as_ref());
     let later = info.clone();
-    // the order Settings saved (DECISIONS 208), else the suggested one
+    // the order Settings saved (DECISIONS 210), else the suggested one
     let order: Vec<String> = cfg
         .as_ref()
         .and_then(|c| c.get("llm"))
@@ -757,7 +783,8 @@ async fn run_runner(app: AppHandle, command: String, mut request: Value) -> Resu
         .and_then(Value::as_array)
         .map(|a| a.iter().filter_map(|v| v.as_str().map(str::to_string)).collect())
         .unwrap_or_default();
-    let other_ai = if runner::asks_ai(&command) { keys::other_ai(key_name.as_deref(), info.identity.as_deref(), app_only, &order) } else { None };
+    // the thumbnail's words are a text job too: DeepSeek first when it is saved (DECISIONS 211)
+    let other_ai = if runner::asks_ai(&command) || command == "thumbnail-make" { keys::other_ai(key_name.as_deref(), info.identity.as_deref(), app_only, &order) } else { None };
     let result = run_command(app.clone(), command, request, resolved.map(|(k, _)| k), Some((info, class)), other_ai).await;
     if let (true, Some(dir), Ok(_)) = (auto, project, &result) {
         tauri::async_runtime::spawn(auto_backup(app, dir, owner_folder, later));
