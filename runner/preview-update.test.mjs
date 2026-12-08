@@ -9,7 +9,7 @@ import os from "node:os";
 import path from "node:path";
 import { spawnSync } from "node:child_process";
 import { fileURLToPath, pathToFileURL } from "node:url";
-import { changedScenes, canReuse } from "./gates/review/index.mjs";
+import { changedScenes, canReuse, builtState } from "./gates/review/index.mjs";
 import { retype, withWords, wordFields, typeChoices, avatarOver, changedRows } from "./gates/review/edit.mjs";
 import { textProblems, emptyPixels, sceneNumber } from "./gates/review/freecheck.mjs";
 import { visualCheck } from "./gates/review/visual.mjs";
@@ -121,6 +121,18 @@ test("only the changed scenes are built again; anything else builds the whole pr
   assert.equal(canReuse([{ at: 3.8 }, { at: 7.8 }], [3.8, 7.8]), true);
   assert.equal(canReuse([{ at: 3.8 }, { at: 7.8 }], [3.8, 8.4]), false, "the timing moved");
   assert.deepEqual(avatarOver([{ name: "open", start: 0, duration: 4.5 }, { name: "close", start: 20, duration: 4, hidden: true }], 4, 4), [{ name: "open", on: true }]);
+});
+
+test("a build that only writes down which video used a footage clip is not a new look", () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "itv-built-"));
+  fs.writeFileSync(path.join(dir, "scenes.json"), JSON.stringify({ scenes: [{ from: "S1" }] }));
+  const clip = { id: "c1", file: "c1.mp4", used: [{ project: "p", start: 0, end: 2, at: "2026-12-08T08:00:00.000Z" }] };
+  const look = (used, theme = "a") => ({ theme, footage: { dir: "x", clips: [{ ...clip, used }] }, iconsRecent: ["i"] });
+  const before = builtState(dir, look(clip.used));
+  const after = builtState(dir, look([{ ...clip.used[0], at: "2026-12-08T09:00:00.000Z" }]));
+  assert.equal(after.look, before.look, "the time a clip was used changed only");
+  assert.notEqual(builtState(dir, look(clip.used, "b")).look, before.look, "a real change of look still counts");
+  fs.rmSync(dir, { recursive: true, force: true });
 });
 
 test("the free check: cut text, text off the picture, an empty picture", () => {

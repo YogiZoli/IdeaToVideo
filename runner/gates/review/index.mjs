@@ -150,6 +150,14 @@ export function stillsOf(projectDir) {
 // (first video fixes, DECISIONS 212): the scene rows, the rest of the table, the look, the voice
 // and the avatar clips.
 export const BUILT = "built.json";
+// The look as far as the picture goes: the footage library's record of which video used a clip
+// (with the time it was written) changes on every build, so it never counts as a new look.
+function lookKey(look) {
+  if (typeof look !== "object" || !look) return JSON.stringify({ id: look ?? null });
+  const { iconsRecent, ...rest } = look;
+  if (rest.footage?.clips) rest.footage = { ...rest.footage, clips: rest.footage.clips.map(({ used, ...clip }) => clip) };
+  return JSON.stringify(rest);
+}
 export function builtState(projectDir, look) {
   const { scenes = [], ...rest } = JSON.parse(fs.readFileSync(path.join(projectDir, "scenes.json"), "utf8"));
   const a = currentAvatar(projectDir);
@@ -157,7 +165,7 @@ export function builtState(projectDir, look) {
   return {
     scenes,
     rest: JSON.stringify(rest),
-    look: JSON.stringify(typeof look === "object" && look ? { ...look, iconsRecent: undefined } : { id: look ?? null }),
+    look: lookKey(look),
     voice: fs.existsSync(voice) ? fs.statSync(voice).size : 0,
     layout: JSON.stringify(a?.layout ?? null),
     avatar: (a?.segments ?? []).map((g) => ({ name: g.name, file: g.file, start: g.start, duration: g.duration, hidden: !!g.hidden })),
