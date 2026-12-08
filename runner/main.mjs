@@ -34,6 +34,8 @@ import { costEstimateUsd, DEFAULT_PROMPT as MUSIC_PROMPT } from "./providers/mus
 import { makeScenes, saveScenes, refillScene, sceneRows, simpleScenes, estimateScenes, estimateFill } from "./gates/scenes/index.mjs";
 import { estimateUsd, usdText } from "./providers/prices.mjs";
 import { buildAndReview, stillsOf, contactSheet } from "./gates/review/index.mjs";
+import { editInfo, retype, withWords, sentencesOf, showAvatar } from "./gates/review/edit.mjs";
+import { readFreeCheck } from "./gates/review/freecheck.mjs";
 import { visualCheck, estimateVisual, readReport as visualReport } from "./gates/review/visual.mjs";
 import { assemble } from "./gates/build/assemble.mjs";
 import { writeExtras } from "./gates/render/export.mjs";
@@ -84,7 +86,7 @@ import { wizardState, saveDraft as saveWizardDraft, loadDraft as loadWizardDraft
 import { nightCandidates, loadShift, saveShift, clearShift, prepareForNight } from "./channels/night.mjs";
 import { seedsFrom, contextOf, vidiqBalance, research as plannerResearch, saveResearch, loadResearch, planPlaylist, outlineVideos, buildStructure } from "./planner/index.mjs";
 import * as thumbnail from "./thumbnail/index.mjs";
-import { listPresets, loadPreset, presetCard, presetLook } from "./presets/index.mjs";
+import { listPresets, loadPreset, presetCard, presetLook, resolveTemplates } from "./presets/index.mjs";
 import { renderStylesheet, tokensFor } from "./presets/stylesheet.mjs";
 import { makeTemplateScenes } from "./gates/scenes/templates.mjs";
 import { defaultRecipe, loadRecipe, saveRecipe, normalizeRecipe, recipeFor, cleanStart, ownMusic, musicDir, VOICE_KINDS, MUSIC_SOURCES } from "./channels/recipe.mjs";
@@ -340,6 +342,17 @@ function edited(projectDir, gate) {
   const project = setGate(setGate(loadProject(projectDir), gate, { state: "running" }), gate, { state: "pending", mode: "custom" });
   saveProject(projectDir, project);
   return project;
+}
+
+// The templates of the video's style (its preset), for a free type change on the Preview.
+function styleTemplates(projectDir, identityDir, look) {
+  const id = loadProject(projectDir).recipe?.preset ?? (identityDir ? loadRecipe(identityDir)?.preset : null);
+  if (!id) return [];
+  try {
+    return resolveTemplates(loadPreset(id), { off: offOf(look) });
+  } catch {
+    return [];
+  }
 }
 
 // The scene table's footage changed (AI B-roll): a preview built before is
@@ -1355,6 +1368,43 @@ const commands = {
     return { ...(await sceneRows(projectDir, { off: offOf(look) })), gate: next.gates.scenes, status: next.status };
   },
 
+  // The Preview's Edit panel, without AI (DECISIONS 212): the scene's words on screen, the types
+  // of its style a rule can fill from its sentence, and the avatar clips over it.
+  "scene-edit-info": async ({ projectDir, identityDir, index, look }) => {
+    const rows = (await sceneRows(projectDir, { off: offOf(look) })).rows;
+    return editInfo(projectDir, index, styleTemplates(projectDir, identityDir, look), { start: rows[index]?.start ?? null, duration: rows[index]?.duration ?? null });
+  },
+  // One Update from the Edit panel: new words, another type (filled by rule, free) and the avatar
+  // on or off, saved at once; the preview then builds only this scene again.
+  "edit-scene": async ({ projectDir, identityDir, index, words = null, template = null, avatar = null, look }) => {
+    const table = JSON.parse(fs.readFileSync(path.join(projectDir, "scenes.json"), "utf8"));
+    const sentences = JSON.parse(fs.readFileSync(path.join(projectDir, "sentences.json"), "utf8"));
+    let sc = table.scenes[index];
+    if (!sc) throw new Error(`There is no scene ${index + 1}.`);
+    if (sc.call && (words || template)) throw new Error(`This scene is the comment call ${sc.call.keyword}: its words come from the script.`);
+    const templates = styleTemplates(projectDir, identityDir, look);
+    const did = [];
+    if (template && template !== sc.template) {
+      sc = retype(sc, sentencesOf(sc, sentences), templates, template);
+      did.push(`type ${template}`);
+    }
+    if (words && Object.keys(words).length) {
+      sc = withWords(sc, words, templates);
+      did.push("words");
+    }
+    if (did.length) {
+      const scenes = table.scenes.map((x, i) => (i === index ? sc : x));
+      await saveScenes({ projectDir, scenes, pace: paceOfLook(look) });
+    }
+    if (avatar && Array.isArray(avatar.names) && avatar.names.length && showAvatar(projectDir, avatar.names, !!avatar.on)) did.push(`avatar ${avatar.on ? "on" : "off"}`);
+    if (!did.length) return { ...(await sceneRows(projectDir, { off: offOf(look) })), changed: false };
+    const next = edited(projectDir, "scenes");
+    saveProject(projectDir, next);
+    appendLog(projectDir, `scenes: scene ${index + 1} edited without AI (${did.join(", ")})`);
+    return { ...(await sceneRows(projectDir, { off: offOf(look) })), gate: next.gates.scenes, status: next.status, changed: true };
+  },
+  "free-report": async ({ projectDir }) => ({ report: readFreeCheck(projectDir) }),
+
   // Gate 5, optional: an avatar says the opening and the closing (DECISIONS
   // 61). The HeyGen key comes by "service". Previews are cached locally.
   "avatar-looks": async ({ previews = true } = {}) => {
@@ -1521,7 +1571,7 @@ const commands = {
       const r = await timed("build", jsonCount(projectDir, "scenes.json", "scenes"), emit, () => make(projectDir, { language: project.language, title: project.title, look, onProgress: (p) => emit({ event: "progress", ...p }) }));
       project = setGate(loadProject(projectDir), "review", { state: project.autopilot ? "approved" : "pending", mode: "recommended" });
       saveProject(projectDir, project);
-      appendLog(projectDir, `review: done, ${r.scenes} scenes, ${r.seconds}s`);
+      appendLog(projectDir, `review: done, ${r.scenes} scenes, ${r.seconds}s${r.rebuilt !== undefined && r.rebuilt !== r.scenes ? `, ${r.rebuilt} built again` : ""}${r.free?.problems?.length ? `, free check: ${r.free.problems.map((p) => `scene ${p.scene} ${p.problem}`).join("; ")}` : ", free check: no problems"}`);
       // the map as it stands now, kept with the video
       if (project.recipe && project.recipe.engine !== "recorded") await writeShotMap({ projectDir }).catch((e) => appendLog(projectDir, `shot map: not saved, ${e.message}`));
       if (r.icons?.length) {
@@ -1897,7 +1947,7 @@ const commands = {
 
 // The commands that theme something or plan scenes: they get the Identity's
 // card as `look`, with its Motion profile (`look.motion`).
-const LOOK_COMMANDS = new Set(["shot-map-make", "make-template-scenes", "simple-template-scenes", "make-scenes", "scenes-estimate", "visual-check", "simple-scenes", "refill-scene", "make-avatar", "build-video", "scene-table", "save-scenes"]);
+const LOOK_COMMANDS = new Set(["scene-edit-info", "edit-scene", "shot-map-make", "make-template-scenes", "simple-template-scenes", "make-scenes", "scenes-estimate", "visual-check", "simple-scenes", "refill-scene", "make-avatar", "build-video", "scene-table", "save-scenes"]);
 
 async function readStdin() {
   if (process.stdin.isTTY) return "";

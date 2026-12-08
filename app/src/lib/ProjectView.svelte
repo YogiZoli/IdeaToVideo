@@ -264,10 +264,14 @@
         setPilot("Building the preview");
         show("preview", "autopilot");
         await runner("build-video", { projectDir: dir, look });
-        const vcost = data?.project.recipe?.freeOnly ? "" : (await runner<{ text: string }>("visual-estimate", { projectDir: dir, llm: llmFor(app.config, "scenes") })).text;
+        // the AI picture check is optional and off by default (DECISIONS 212): only when Settings, AI
+        // turns it on; the free check (cut text, empty pictures) ran with the build
+        const wantCheck = !data?.project.recipe?.freeOnly && app.config?.llm?.pictureCheck === true;
+        const vest = wantCheck ? await runner<{ text: string | null; by: string | null }>("visual-estimate", { projectDir: dir, llm: llmFor(app.config, "scenes"), keys: app.keys }) : null;
         // Free only (DECISIONS 192): the paid picture check is never asked
         if (data?.project.recipe?.freeOnly) await noteOn("free-visual", "Free only: the AI picture check was skipped.");
-        else if (await ask(`The preview is built. Let the AI check every picture against what is said, and swap the scenes that do not fit? With ${describeLlm(llmFor(app.config, "scenes"))} this costs ${vcost} from your AI key. No: the video renders as it is.`, { title: "Autopilot: check the pictures", kind: "info" })) {
+        else if (wantCheck && !vest?.text) await noteOn("visual", "The AI picture check is on in Settings, but none of your saved AI keys can look at pictures. Only the free check ran.");
+        else if (wantCheck && (await ask(`The preview is built. Let the AI check every picture against what is said, and swap the scenes that do not fit? ${vest?.by ?? describeLlm(llmFor(app.config, "scenes"))} looks at the pictures; this costs ${vest?.text} from your AI key. No: the video renders as it is.`, { title: "Autopilot: check the pictures", kind: "info" }))) {
           setPilot("Checking the pictures");
           await runner("visual-check", { projectDir: dir, llm: llmFor(app.config, "scenes"), look }).catch(async (e) => {
             if (stoppedByUser(e)) throw e;

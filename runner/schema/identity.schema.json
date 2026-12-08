@@ -19,6 +19,7 @@
         "effort": {"enum": ["low", "medium", "high", "xhigh", "max", null]},
         "perStep": {"type": "boolean"},
         "waitSeconds": {"type": "integer", "minimum": 0, "maximum": 3600},
+        "pictureCheck": {"type": "boolean", "$comment": "the AI picture check after every preview build; off by default, the free check always runs (DECISIONS 212)"},
         "steps": {
           "type": "object",
           "additionalProperties": false,

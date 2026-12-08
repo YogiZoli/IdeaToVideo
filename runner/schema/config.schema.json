@@ -18,6 +18,7 @@
         "perStep": {"type": "boolean"},
         "order": {"type": "array", "maxItems": 12, "items": {"enum": ["gemini", "openrouter", "claude", "openai", "deepseek", "grok", "groq", "mistral"]}, "$comment": "the order the chain tries the other keys in (DECISIONS 210)"},
         "waitSeconds": {"type": "integer", "minimum": 0, "maximum": 3600, "$comment": "how long one AI may plan the scenes before the next key and then the rule-made plan; 0: no limit (DECISIONS 190)"},
+        "pictureCheck": {"type": "boolean", "$comment": "the AI picture check after every preview build; off by default, the free check always runs (DECISIONS 212)"},
         "steps": {
           "type": "object",
           "additionalProperties": false,

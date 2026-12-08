@@ -20,6 +20,13 @@ import { mountsOf, withoutCameraPage, ffmpeg } from "./index.mjs";
 import { fillScene, writeTable } from "../scenes/index.mjs";
 import { entryOf, plannable } from "../scenes/catalog.mjs";
 import { estimateUsd, IMAGE_TOKENS } from "../../providers/prices.mjs";
+import { withDeadline, DeadlineError } from "../../deadline.mjs";
+
+// The whole check has a time cap, and it stops at once when no AI answers (first video fixes,
+// DECISIONS 212): what was judged by then is kept, the rest of the pictures stay as built.
+export const VISUAL_SECONDS = 300;
+export const CALL_SECONDS = 90;
+export class CheckStopped extends Error {}
 
 export const ROUNDS = 2;
 export const BATCH = 6;
@@ -99,24 +106,36 @@ async function frames(projectDir, indexes, dir, env) {
   return indexes.map((_, k) => [jpgs[2 * k], jpgs[2 * k + 1]]);
 }
 
-async function judge(llm, table, sentences, indexes, dir, env, onProgress) {
-  const shots = await frames(projectDir(dir), indexes, dir, env);
+// One AI call within what is left of the cap; an AI that does not answer stops the whole check.
+async function askAi(llm, messages, temperature, until, chatImpl) {
+  const left = Math.min(CALL_SECONDS, Math.floor((until - Date.now()) / 1000));
+  if (left < 5) throw new CheckStopped("the picture check reached its time limit");
+  try {
+    return await withDeadline(() => chatImpl({ ...llm, patient: false, messages, json: true, temperature }), left, `${llm.provider} did not answer within ${left} seconds`);
+  } catch (e) {
+    if (e instanceof DeadlineError) throw new CheckStopped(e.message);
+    throw new CheckStopped(`no AI answered (${String(e.message).slice(0, 160)})`);
+  }
+}
+
+async function judge(llm, table, sentences, indexes, dir, env, onProgress, until, chatImpl, done, shoot = frames) {
+  const shots = await shoot(projectDir(dir), indexes, dir, env);
   const items = indexes.map((i, k) => ({ n: i + 1, frames: shots[k], text: sceneText(table.scenes[i], i + 1, sentences) }));
-  const verdicts = [];
   for (let k = 0; k < items.length; k += BATCH) {
     const batch = items.slice(k, k + BATCH);
     onProgress({ step: "visual", scenes: `${batch[0].n} to ${batch[batch.length - 1].n}` });
     const messages = judgeMessages(batch);
     let v;
     try {
-      v = readVerdicts(await chat({ ...llm, messages, json: true, temperature: 0.1 }), batch);
-    } catch {
-      // one more try with a reminder of the shape
-      v = readVerdicts(await chat({ ...llm, messages: [...messages, { role: "user", content: 'Answer with the JSON object only: {"scenes": [{"scene": n, "fits": true|false, "reads": true|false, "problem": "..."}]}' }], json: true, temperature: 0 }), batch);
+      v = readVerdicts(await askAi(llm, messages, 0.1, until, chatImpl), batch);
+    } catch (e) {
+      if (e instanceof CheckStopped) throw e;
+      // an answer in the wrong shape: one more try with a reminder of the shape
+      v = readVerdicts(await askAi(llm, [...messages, { role: "user", content: 'Answer with the JSON object only: {"scenes": [{"scene": n, "fits": true|false, "reads": true|false, "problem": "..."}]}' }], 0, until, chatImpl), batch);
     }
-    verdicts.push(...v);
+    done.push(...v);
   }
-  return verdicts;
+  return done;
 }
 // frames live in <project>/review/visual/<round>/
 const projectDir = (dir) => path.resolve(dir, "..", "..", "..");
@@ -131,7 +150,9 @@ export function nextCandidate(table, i, tried) {
 
 // rebuild(): build/ again from scenes.json, with the engine's checks (the
 // caller's assemble + lint and check). llm: the scenes step's AI with its key.
-export async function visualCheck({ projectDir: dir, llm, by = null, env = process.env, language = "en", name = null, themeIsLight = false, rebuild, onProgress = () => {} }) {
+export async function visualCheck({ projectDir: dir, llm, by = null, env = process.env, language = "en", name = null, themeIsLight = false, rebuild, onProgress = () => {}, seconds = VISUAL_SECONDS, chatImpl = chat, shoot = frames }) {
+  const until = Date.now() + seconds * 1000;
+  let stopped = null;
   const tablePath = path.join(dir, "scenes.json");
   let table = JSON.parse(fs.readFileSync(tablePath, "utf8"));
   const sentences = JSON.parse(fs.readFileSync(path.join(dir, "sentences.json"), "utf8"));
@@ -140,8 +161,15 @@ export async function visualCheck({ projectDir: dir, llm, by = null, env = proce
   let targets = table.scenes.map((_, i) => i).filter((i) => !table.scenes[i].call);
   let swapped = [];
   for (let round = 1; round <= ROUNDS + 1 && targets.length; round++) {
-    const verdicts = await judge(llm, table, sentences, targets, path.join(dir, "review", "visual", `round-${round}`), env, onProgress);
+    const verdicts = [];
+    try {
+      await judge(llm, table, sentences, targets, path.join(dir, "review", "visual", `round-${round}`), env, onProgress, until, chatImpl, verdicts, shoot);
+    } catch (e) {
+      if (!(e instanceof CheckStopped)) throw e;
+      stopped = e.message;
+    }
     for (const v of verdicts) rows[v.scene - 1].rounds.push({ round, component: table.scenes[v.scene - 1].component, fits: v.fits, reads: v.reads, problem: v.problem });
+    if (stopped) break;
     const failing = verdicts.filter((v) => !v.fits || !v.reads).map((v) => v.scene - 1);
     if (!failing.length || round > ROUNDS) break;
     swapped = [];
@@ -154,6 +182,11 @@ export async function visualCheck({ projectDir: dir, llm, by = null, env = proce
       }
       tried[i].add(pick);
       onProgress({ step: "visual-swap", scene: i + 1, to: pick });
+      if (Date.now() > until - CALL_SECONDS * 1000) {
+        stopped = "the picture check reached its time limit";
+        rows[i].note = "not swapped: the time limit was reached";
+        continue;
+      }
       try {
         const sc = table.scenes[i];
         const filled = await fillScene({ llm, sc, component: pick, sentences, env, language, name, themeIsLight, previous: table.scenes[i - 1]?.component ?? null, next: table.scenes[i + 1]?.component ?? null });
@@ -184,6 +217,8 @@ export async function visualCheck({ projectDir: dir, llm, by = null, env = proce
     model: `${llm.provider}/${llm.model ?? "default"}`,
     by: by ?? `${llm.provider}/${llm.model ?? "default"}`,
     checked: rows.filter((r) => r.rounds.length).length,
+    // why the check ended early, in a few plain words; null when it looked at every scene
+    stopped,
     passedFirst: rows.filter((r) => r.rounds[0] && r.rounds[0].fits && r.rounds[0].reads).length,
     passed: rows.filter((r) => r.rounds.length && last(r).fits && last(r).reads).length,
     swaps: rows.filter((r) => r.rounds.length > 1).map((r) => ({ scene: r.scene, from: r.rounds[0].component, to: last(r).component, problem: r.rounds[0].problem, nowFits: last(r).fits && last(r).reads })),

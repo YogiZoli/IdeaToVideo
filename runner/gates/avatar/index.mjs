@@ -200,5 +200,6 @@ export function avatarClips(projectDir) {
   if (!a?.segments?.length) return [];
   if (a.voBytes !== voBytes(projectDir)) throw new Error("The avatar clips were made for an earlier voice. Make them again on the 4. Avatar tab, or remove them there.");
   for (const s of a.segments) if (!fs.existsSync(path.join(projectDir, s.file))) throw new Error(`The avatar clip ${s.file} is missing. Make it again on the 4. Avatar tab.`);
-  return a.segments.map((s) => ({ ...s, layout: normalizeLayout(a.layout ?? { style: "full" }) }));
+  // a clip hidden on the Preview's Edit stays on disk and out of the video (DECISIONS 212)
+  return a.segments.filter((s) => !s.hidden).map((s) => ({ ...s, layout: normalizeLayout(a.layout ?? { style: "full" }) }));
 }

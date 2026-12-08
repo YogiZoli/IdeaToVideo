@@ -115,7 +115,8 @@ export function savedCheckReport(out, since = 0) {
   return null;
 }
 
-export async function lintAndCheck(projectDir, { env = process.env, onProgress = () => {} } = {}) {
+// `at`: only these moments (the changed scenes of an update), else every scene once it landed.
+export async function lintAndCheck(projectDir, { env = process.env, onProgress = () => {}, at = null } = {}) {
   const out = buildDir(projectDir);
   if (!fs.existsSync(path.join(out, "index.html"))) throw new Error("Nothing to check yet: build the video first.");
   const browser = resolveBrowser(env);
@@ -137,7 +138,7 @@ export async function lintAndCheck(projectDir, { env = process.env, onProgress =
   // every scene as 0 px tall (withoutCameraPage).
   const started = Date.now();
   const r = await withoutCameraPage(out, (html) =>
-    runHyperframes(["check", "--json", "--at", landedTimes(mountsOf(html)).join(",")], { env, cwd: out, browser: browser.path }),
+    runHyperframes(["check", "--json", "--at", (at?.length ? at : landedTimes(mountsOf(html))).join(",")], { env, cwd: out, browser: browser.path }),
   );
   const report = readCheckReport(r.stdout ?? "") ?? savedCheckReport(out, started);
   if (!report) {

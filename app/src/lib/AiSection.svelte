@@ -77,6 +77,11 @@
     </select>
     <span class="hint">Past it, your next saved AI key gets one try, then the free rule-made plan is used and the Preview tab says so. Several videos at once on one key are slower: then a longer limit helps.</span>
   </label>
+  <label class="toggle">
+    <input type="checkbox" checked={llm.pictureCheck === true} onchange={(e) => (llm = { ...llm, pictureCheck: e.currentTarget.checked })} />
+    Autopilot asks the AI to check the pictures after the preview
+  </label>
+  <p class="hint">Off by default. A free check (cut text, text off the picture, an empty picture) runs after every preview anyway. The AI check is paid, needs a key that can see pictures, and you can always start it by hand on the Preview tab.</p>
 {/if}
 <p class="warn">A ChatGPT Plus or Claude Pro subscription is not an API key. The API is a separate account with its own key.</p>
 
