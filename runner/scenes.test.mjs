@@ -7,7 +7,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { COMPONENTS, ROLES, PACES } from "./gates/scenes/roles.mjs";
 import { simplePlan } from "./gates/scenes/simple.mjs";
-import { checkScenes, sentenceSections, makeScenes, refillScene, saveScenes, sceneRows, shortlistMessages, chooseMessages, chooseChunks, estimateScenes, buildData, isSoft } from "./gates/scenes/index.mjs";
+import { checkScenes, sentenceSections, makeScenes, refillScene, saveScenes, sceneRows, shortlistMessages, chooseMessages, chooseChunks, estimateScenes, buildData, isSoft, shorten, mendWords } from "./gates/scenes/index.mjs";
 import { catalogForPlanner as catalogEntries, plannableNames } from "./gates/scenes/catalog.mjs";
 import { recordHistory, recentUses, maxUses } from "./gates/scenes/history.mjs";
 import { usdText } from "./providers/prices.mjs";
@@ -169,6 +169,37 @@ test("make-scenes fails after two repairs, and says what to do", async () => {
   const f = fakeFetch([answer("not json at all")]);
   await assert.rejects(makeScenes({ llm: llm(f), projectDir: proj, env }), /did not pass the checks after 2 repairs.*Simple plan/);
   assert.equal(f.calls.length, 3);
+  fs.rmSync(dir, { recursive: true, force: true });
+});
+
+// 2026-12-08: three plans in a row were thrown away for one line of 7 words where 6 fit, and
+// for a component used 6 times where 5 were allowed.
+test("a line the repairs left too long is cut by rule: whole clauses first, no dangling word", () => {
+  assert.equal(shorten("One strange question, answered at the end", 6), "One strange question");
+  assert.equal(shorten("Five jobs at once", 3), "Five jobs");
+  assert.equal(shorten("Short and clear", 6), "Short and clear", "a line that fits is kept");
+  assert.equal(shorten("Seven people skip the intro every single day", 6), "Seven people skip the intro every");
+  assert.equal(shorten("Build it: then test it and ship it today", 4), "Build it");
+  const { dir, env } = fixture();
+  const { answer: fixed, notes } = mendWords({ scenes: [{ from: "S1", component: "grid-card-assemble", vars: { items: "One|Five jobs at once|Three" } }, { from: "S5", component: "cta-close", vars: { action_line: "Comment GUIDE below and I will send the whole guide" } }] }, { env });
+  assert.equal(fixed.scenes[0].vars.items, "One|Five jobs|Three");
+  assert.equal(fixed.scenes[1].vars.action_line, "Comment GUIDE below and I will send the whole guide", "a comment call keeps its words");
+  assert.equal(notes.length, 1);
+  assert.match(notes[0], /Scene 1: "Five jobs at once" was too long for the screen, shortened to "Five jobs"/);
+  assert.equal(isSoft("grid-card-assemble would be used 6 times in this video, at most 5: give some of these scenes another of their candidates"), true, "variety, not a broken video");
+  fs.rmSync(dir, { recursive: true, force: true });
+});
+
+test("make-scenes: a line still too long after two repairs is shortened, the plan is kept and says so", async () => {
+  const { dir, proj, env } = fixture();
+  const long = { scenes: PICKS.scenes.map((s) => (s.from === "S4" ? { ...s, vars: { text: "One strange question, answered at the end" } } : s)) };
+  const f = fakeFetch([answer(JSON.stringify(SHORTLIST)), answer(JSON.stringify(long))]);
+  const r = await makeScenes({ llm: llm(f), projectDir: proj, env, language: "en" });
+  assert.equal(f.calls.length, 4, "step one, step two and its two repairs");
+  assert.equal(r.scenes, 4);
+  const saved = JSON.parse(fs.readFileSync(path.join(proj, "scenes.json"), "utf8"));
+  assert.equal(saved.scenes.find((s) => s.from === "S4").vars.text, "One strange question");
+  assert.ok(saved.warnings.some((w) => /shortened to "One strange question"/.test(w)), "the table says what the rule changed");
   fs.rmSync(dir, { recursive: true, force: true });
 });
 
