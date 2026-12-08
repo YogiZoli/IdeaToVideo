@@ -1,6 +1,6 @@
 Do Phase 11, item 4 of IdeaToVideo: the Instagram track. Every Short also goes out as an Instagram Trial Reel, from the same 9:16 video, with a caption and one comment keyword that leads to the Identity's goal. Work autonomously from start to finish. Do not ask me for approval along the way. Stop and ask only if something you need is not reachable, or a choice would break one of the repo's rules. For everything else, choose the sensible default, log it in DECISIONS.md, and keep going.
 
-**Other sessions may work in `C:/Users/gdp/projects/IdeaToVideo`** (the first video fixes in `C:/Users/gdp/projects/IdeaToVideo-fixes`). Do not switch branches there and do not touch other worktrees. Make your own worktree from `origin/main`: `C:/Users/gdp/projects/IdeaToVideo-instagram`, branch `instagram-track`. Before your final merge, fetch `main` again and merge it in.
+**Other sessions may work in `C:/Users/gdp/projects/IdeaToVideo`** and in other worktrees (for example the thumbnail model in `C:/Users/gdp/projects/IdeaToVideo-thumbmodel`). Do not switch branches there and do not touch other worktrees. Make your own worktree from `origin/main`: `C:/Users/gdp/projects/IdeaToVideo-instagram`, branch `instagram-track`. Before your final merge, fetch `main` again and merge it in.
 
 ## Read first
 
@@ -10,21 +10,21 @@ Do Phase 11, item 4 of IdeaToVideo: the Instagram track. Every Short also goes o
 
 ## Why
 
-Instagram is my fastest test track: a Trial Reel is shown to people who do not follow me yet, so I learn quickly which topics pull. The same Short I make for YouTube goes there too, with no extra work but a caption I can paste. A viewer comments one keyword, GoHighLevel sends them a DM with my goal's link. Everything stays copyright clean as today: my voice, code made music, code drawn pictures.
+Instagram is a fast test track, not the direction: the app stays faceless YouTube with an AI avatar, for many small businesses, each with its own Identity. A Trial Reel is shown to people who do not follow me yet, so I learn quickly which hooks and topics pull, and the winners go to YouTube and later into ads. The same Short I make for YouTube goes there too, with no extra work but a caption I can paste. A viewer comments one keyword, and the user's own comment to DM automation (ManyChat, GoHighLevel or any other) sends them a DM with the goal's link. The app names no tool as required: the text works with any of them. Everything stays copyright clean as today: my voice, code made music, code drawn pictures.
 
 ## What to build
 
 1. **An Instagram block on the Publishing Card of every 9:16 video**, with a Copy button for each part:
    - the caption: one hook line, two to four short lines, the call "Comment KEYWORD and I'll send you ..." in my words, and at most 5 hashtags that fit the topic;
    - the comment keyword, taken from the Identity's goal (or the video's own goal); when the goal has none, suggest one short word and say it is a suggestion;
-   - the DM text for GoHighLevel: the message the automation sends, with the goal's name and link;
+   - the DM text: the message the comment to DM automation sends, with the goal's name and link, plain text that pastes into any tool;
    - a cover suggestion (which second of the video, and the words on it);
-   - a short checklist "Post it as a Trial Reel": upload the same MP4, turn on Trial, paste the caption, set the keyword automation in GoHighLevel once.
+   - a short checklist "Post it as a Trial Reel": upload the same MP4, turn on Trial, paste the caption, set the keyword automation once in your comment to DM tool (ManyChat or GoHighLevel, for example).
    It is written in the Identity's content language through `chat()`, with a rule made fallback when no AI answers, like the rest of the card. It is saved next to the card (for example `video-<stamp>.instagram.txt`) and listed in Import & Export.
 2. **The same 9:16 master.** The Short's MP4 is the Reel; nothing is rendered again. Check what Instagram needs (length limit, the safe zones at the top and bottom of a Reel, file size) with a web search, and add one plain warning line on the card when the video breaks one of them. Do not change the render for it.
 3. **A 16:9 video gets no Instagram block,** only one quiet line: "Instagram takes 9:16 videos. Make a Short of this topic for Instagram."
 4. **Instagram settings per Identity,** small, on the Identity's YouTube Channel page or next to the Goal (choose the clearer place): the Instagram handle and the account type. Recommend a **Creator** account first, always, in one plain sentence. The keyword and its DM come from the Goal page, not a second place.
-5. **Never publish automatically.** Nothing is posted to Instagram and nothing is sent to GoHighLevel: the app only prepares the text. No Instagram login, no API.
+5. **Never publish automatically.** Nothing is posted to Instagram and nothing is sent to any DM tool: the app only prepares the text. No Instagram login, no API.
 6. Build nothing else: no Instagram Profile Builder (it has its own repo), no lead magnet builder, no Night shift change, no new render, no music.
 
 ## Rules while building
@@ -38,4 +38,4 @@ Instagram is my fastest test track: a Trial Reel is shown to people who do not f
 
 - Merge `instagram-track` into `main` (a merge commit if needed), push `main`, delete the branch, remove your worktree. Never open a pull request.
 - Update `STATUS.md` (a new "Now" section in Hungarian), `DECISIONS.md` (the next free numbers), `docs/BUILD_PLAN.md` (item 4 done, "Next step": the Night shift, `reports/prompts/ITV-night-shift-prompt.md`).
-- Tell me in Hungarian, in plain words: where I find the Instagram text, what the caption of a ZG C2C Short looks like, how I post it as a Trial Reel and set the keyword DM in GoHighLevel once, and the "Fájlok" block from my CLAUDE.md.
+- Tell me in Hungarian, in plain words: where I find the Instagram text, what the caption of a ZG C2C Short looks like, how I post it as a Trial Reel and set the keyword DM once in ManyChat or GoHighLevel, and the "Fájlok" block from my CLAUDE.md.
