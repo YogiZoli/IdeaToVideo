@@ -20,6 +20,7 @@
   import { refreshKeySources } from "./keystate.svelte";
   import ConfigSection from "./ConfigSection.svelte";
   import AiSection from "./AiSection.svelte";
+  import AiOrder from "./AiOrder.svelte";
   import KeyField from "./KeyField.svelte";
   import ConnectionRow from "./ConnectionRow.svelte";
   import TransferPage from "./TransferPage.svelte";
@@ -355,6 +356,7 @@
         <section class="card">
           <p class="hint">Which AI writes the scripts, plans the scenes and writes the small texts, for every Identity. Its keys are on AI Apps.</p>
           <AiSection bind:llm={appCfg.llm} bind:keys keyScope="app" steps />
+          <AiOrder bind:llm={appCfg.llm} {keys} />
           <label class="radio own"><input type="checkbox" checked={ownLlm} onchange={(e) => (ownLlm = e.currentTarget.checked)} /> Use a different AI for this Identity ({app.identity?.name})</label>
           {#if ownLlm}
             <div class="inner"><AiSection bind:llm={identLlm} bind:keys keyScope="identity" steps /></div>

@@ -36,7 +36,7 @@ const identityDir = path.join(work, "identity");
 const fixtures = path.join(work, "sample files");
 for (const d of [dataDir, projectsDir, identityDir, fixtures]) fs.mkdirSync(d, { recursive: true });
 const NETLOG = path.join(work, "net.log");
-const baseEnv = { ...process.env, ITV_DATA_DIR: dataDir, HYPERFRAMES_FFMPEG_PATH: FFMPEG, HYPERFRAMES_FFPROBE_PATH: FFPROBE, ITV_AUDIT_NETLOG: NETLOG, ITV_RENDER_TMP: path.join(work, "render tmp") };
+const baseEnv = { ...process.env, ITV_AI_SKIP: "off", ITV_DATA_DIR: dataDir, HYPERFRAMES_FFMPEG_PATH: FFMPEG, HYPERFRAMES_FFPROBE_PATH: FFPROBE, ITV_AUDIT_NETLOG: NETLOG, ITV_RENDER_TMP: path.join(work, "render tmp") };
 delete baseEnv.STUDIO_API_KEY;
 
 // ---- results ------------------------------------------------------------------------
@@ -111,8 +111,8 @@ function linkParts() {
 }
 // Only here does the real network run, and only to fetch free model files.
 async function ensureParts() {
-  const env = { ...process.env, ITV_DATA_DIR: dataDir };
-  Object.assign(process.env, { ITV_DATA_DIR: dataDir, HYPERFRAMES_FFMPEG_PATH: FFMPEG, HYPERFRAMES_FFPROBE_PATH: FFPROBE });
+  const env = { ...process.env, ITV_AI_SKIP: "off", ITV_DATA_DIR: dataDir };
+  Object.assign(process.env, { ITV_AI_SKIP: "off", ITV_DATA_DIR: dataDir, HYPERFRAMES_FFMPEG_PATH: FFMPEG, HYPERFRAMES_FFPROBE_PATH: FFPROBE });
   const load = (f) => import(pathToFileURL(path.join(ROOT, "runner", f)).href);
   const { ensureModel, DEFAULT_VOICE } = await load("providers/tts/kokoro.mjs");
   const { ensureWhisper } = await load("recorded/whisper.mjs");

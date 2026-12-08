@@ -20,7 +20,7 @@ const LOW_DISK = 5 * GB;
 const STOP_DISK = GB;
 const PROBE = "https://www.gstatic.com/generate_204";
 
-export const AI_KEYS = { gemini: "Gemini", claude: "Claude", openrouter: "OpenRouter", openai: "ChatGPT (OpenAI)", deepseek: "DeepSeek", grok: "Grok" };
+export const AI_KEYS = { gemini: "Gemini", claude: "Claude", openrouter: "OpenRouter", openai: "ChatGPT (OpenAI)", deepseek: "DeepSeek", grok: "Grok", groq: "Groq", mistral: "Mistral" };
 const PAID_KEYS = {
   elevenlabs: { label: "ElevenLabs", without: "Your own voice is not available; the free voice reads English videos." },
   heygen: { label: "HeyGen", without: "Videos are made without an avatar." },

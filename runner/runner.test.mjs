@@ -202,8 +202,15 @@ test("effort reaches the OpenAI-compatible providers in their own field", async 
   assert.equal(f.calls[2].body.reasoning, undefined);
 });
 
-test("chat asks for a model when the provider has no default, and for a key", async () => {
-  await assert.rejects(chat({ provider: "openai", apiKey: KEY, messages: [] }), /Pick a model/);
+test("chat picks a model itself when the provider has no default, and asks for a key (DECISIONS 208)", async () => {
+  const urls = [];
+  const f = async (url) => {
+    urls.push(String(url));
+    if (String(url).endsWith("/models")) return new Response(JSON.stringify({ data: [{ id: "gpt-9-mini", created: 2 }, { id: "gpt-9", created: 3 }] }), { status: 200 });
+    return new Response(JSON.stringify({ choices: [{ message: { content: "hi" } }] }), { status: 200 });
+  };
+  assert.equal(await chat({ provider: "openai", apiKey: KEY, messages: [], fetchImpl: f, fallbacks: [] }), "hi");
+  assert.ok(urls[0].endsWith("/models"), "no \"Pick a model\": the app looks the list up");
   await assert.rejects(chat({ provider: "gemini", apiKey: "", messages: [] }), /No API key/);
 });
 

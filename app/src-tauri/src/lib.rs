@@ -749,7 +749,15 @@ async fn run_runner(app: AppHandle, command: String, mut request: Value) -> Resu
     };
     let auto = AUTO_BACKUP_AFTER.contains(&command.as_str()) && backup::auto(cfg.as_ref());
     let later = info.clone();
-    let other_ai = if runner::asks_ai(&command) { keys::other_ai(key_name.as_deref(), info.identity.as_deref(), app_only) } else { None };
+    // the order Settings saved (DECISIONS 208), else the suggested one
+    let order: Vec<String> = cfg
+        .as_ref()
+        .and_then(|c| c.get("llm"))
+        .and_then(|l| l.get("order"))
+        .and_then(Value::as_array)
+        .map(|a| a.iter().filter_map(|v| v.as_str().map(str::to_string)).collect())
+        .unwrap_or_default();
+    let other_ai = if runner::asks_ai(&command) { keys::other_ai(key_name.as_deref(), info.identity.as_deref(), app_only, &order) } else { None };
     let result = run_command(app.clone(), command, request, resolved.map(|(k, _)| k), Some((info, class)), other_ai).await;
     if let (true, Some(dir), Ok(_)) = (auto, project, &result) {
         tauri::async_runtime::spawn(auto_backup(app, dir, owner_folder, later));

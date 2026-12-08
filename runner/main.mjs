@@ -10,7 +10,7 @@
 
 import fs from "node:fs";
 import path from "node:path";
-import { testKey, PROVIDERS, onLlmEvent, setOtherKeys, LlmError } from "./providers/llm.mjs";
+import { testKey, PROVIDERS, onLlmEvent, setOtherKeys, LlmError, useSkipEnv } from "./providers/llm.mjs";
 import { DeadlineError, aiStepSeconds, aiTries, withDeadline, firstInTime } from "./deadline.mjs";
 import { videoLanguages, needsTranslation, voiceProblem, speakersOf, LANGUAGE_LABELS, CHECKED_ON } from "./language/index.mjs";
 import { sourceUnits, translationOf, saveTranslation, aiTranslate } from "./language/translate.mjs";
@@ -161,8 +161,11 @@ function heartbeat() {
 // LLM retries and model switches become progress lines (the app logs them). Another
 // key doing the work is also a note on the video, written when the command ends.
 const aiNotes = [];
+useSkipEnv(process.env);
 onLlmEvent((e) => {
   if (e.step === "ai-used") aiNotes.push(`${e.firstLabel} did not answer, so ${e.label} did this step.`);
+  // a service the skip list holds back is named once (DECISIONS 208)
+  if (e.step === "skip-provider" && e.message) aiNotes.push(e.message);
   emit({ event: "progress", ...e });
 });
 // The keys leave the environment at once: a child process (ffmpeg, the render) has no use for them.

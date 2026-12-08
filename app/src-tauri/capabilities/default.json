@@ -29,6 +29,12 @@
           "url": "https://console.x.ai*"
         },
         {
+          "url": "https://console.groq.com/*"
+        },
+        {
+          "url": "https://console.mistral.ai/*"
+        },
+        {
           "url": "https://elevenlabs.io/*"
         },
         {

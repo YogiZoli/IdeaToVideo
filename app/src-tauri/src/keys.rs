@@ -19,6 +19,8 @@ pub const ALLOWED: &[&str] = &[
     "openai",
     "deepseek",
     "grok",
+    "groq",
+    "mistral",
     "elevenlabs",
     "googlecloud",
     "heygen",
@@ -109,15 +111,35 @@ pub fn delete(name: &str, scope: Scope) -> Result<(), String> {
 /// The key a job uses, and whose it is ("app" or the Identity id): the
 /// Identity's own key first, then the App key. `app_only` skips the
 /// Identity's key (the App settings page tests the App key).
-/// The AI services, in the order the chain tries them after the configured one.
-const AI_NAMES: &[&str] = &["gemini", "claude", "openrouter", "deepseek", "openai", "grok"];
+/// The AI services, in the order the chain tries them after the configured one, unless
+/// Settings saved an order of its own (`llm.order`, DECISIONS 208): the suggested order, a
+/// cheap paid key first, then the free ones, then the other paid ones.
+pub const AI_NAMES: &[&str] = &["deepseek", "groq", "gemini", "mistral", "openrouter", "claude", "openai", "grok"];
+
+/// The chain's order: the saved one first (only known names, once each), then the rest.
+pub fn ai_order(saved: &[String]) -> Vec<&'static str> {
+    let mut out: Vec<&'static str> = Vec::new();
+    for s in saved {
+        if let Some(n) = AI_NAMES.iter().find(|n| **n == s.as_str()) {
+            if !out.contains(n) {
+                out.push(n);
+            }
+        }
+    }
+    for n in AI_NAMES {
+        if !out.contains(n) {
+            out.push(n);
+        }
+    }
+    out
+}
 
 /// Every other AI key a job of this owner can use, as JSON for the runner (the chain in
 /// runner/providers/llm.mjs). A keychain that cannot be read here only means a shorter chain.
-pub fn other_ai(primary: Option<&str>, identity: Option<&str>, app_only: bool) -> Option<String> {
-    let list: Vec<serde_json::Value> = AI_NAMES
-        .iter()
-        .filter(|n| Some(**n) != primary)
+pub fn other_ai(primary: Option<&str>, identity: Option<&str>, app_only: bool, order: &[String]) -> Option<String> {
+    let list: Vec<serde_json::Value> = ai_order(order)
+        .into_iter()
+        .filter(|n| Some(*n) != primary)
         .filter_map(|n| resolve(n, identity, app_only).ok().flatten().map(|(k, _)| serde_json::json!({ "provider": n, "apiKey": k })))
         .collect();
     (!list.is_empty()).then(|| serde_json::Value::Array(list).to_string())
@@ -265,5 +287,14 @@ mod tests {
         assert!(!e.contains("AIza"));
         assert!(clean_value("   ").is_err());
         assert!(clean_value(&"x".repeat(501)).is_err());
+    }
+
+    #[test]
+    fn the_chain_follows_the_saved_order() {
+        let saved = vec!["groq".to_string(), "nonsense".to_string(), "gemini".to_string(), "groq".to_string()];
+        let o = ai_order(&saved);
+        assert_eq!(&o[..3], &["groq", "gemini", "deepseek"]);
+        assert_eq!(o.len(), AI_NAMES.len());
+        assert_eq!(ai_order(&[]), AI_NAMES.to_vec());
     }
 }

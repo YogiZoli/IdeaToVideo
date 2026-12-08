@@ -14,7 +14,7 @@
       "required": ["provider", "model"],
       "additionalProperties": false,
       "properties": {
-        "provider": {"enum": ["gemini", "openrouter", "claude", "openai", "deepseek", "grok"]},
+        "provider": {"enum": ["gemini", "openrouter", "claude", "openai", "deepseek", "grok", "groq", "mistral"]},
         "model": {"type": "string", "minLength": 1, "maxLength": 200},
         "effort": {"enum": ["low", "medium", "high", "xhigh", "max", null]},
         "perStep": {"type": "boolean"},
@@ -87,7 +87,7 @@
       "required": ["provider", "model"],
       "additionalProperties": false,
       "properties": {
-        "provider": {"enum": ["gemini", "openrouter", "claude", "openai", "deepseek", "grok"]},
+        "provider": {"enum": ["gemini", "openrouter", "claude", "openai", "deepseek", "grok", "groq", "mistral"]},
         "model": {"type": "string", "minLength": 1, "maxLength": 200},
         "effort": {"enum": ["low", "medium", "high", "xhigh", "max", null]}
       }

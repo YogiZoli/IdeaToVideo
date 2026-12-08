@@ -12,8 +12,11 @@
 // core sets from the OS keychain). It is never logged, never written to disk and
 // never part of an error message: every message goes through redact().
 
+import fs from "node:fs";
+import path from "node:path";
 import { claudeChat } from "./claude.mjs";
 import { readLimit } from "./retry.mjs";
+import { dataDir } from "../tools.mjs";
 
 export const PROVIDERS = {
   // overloaded (5xx) after the retries: the same request once more on the
@@ -21,12 +24,21 @@ export const PROVIDERS = {
   gemini: { label: "Gemini", baseUrl: "https://generativelanguage.googleapis.com/v1beta/openai/", model: "gemini-3.5-flash", jsonMode: true, fallbackModels: ["gemini-3.5-flash", "gemini-3.8-flash", "gemini-3.1-flash-lite"] },
   // "free": the best model OpenRouter offers at no cost today (DECISIONS 199); "free:2" the second
   // best, and so on, so a busy free model hands over to the next free one, never to a paid one
-  openrouter: { label: "OpenRouter", baseUrl: "https://openrouter.ai/api/v1/", model: "free", jsonMode: true, fallbackModels: ["free:2", "free:3"] },
+  openrouter: { label: "OpenRouter", baseUrl: "https://openrouter.ai/api/v1/", model: "free", jsonMode: true, fallbackModels: ["free:2", "free:3", "free:4", "free:5"] },
   claude: { label: "Claude", baseUrl: "https://api.anthropic.com/v1/", model: "claude-sonnet-5-5", jsonMode: false, native: true },
   openai: { label: "ChatGPT (OpenAI API)", baseUrl: "https://api.openai.com/v1/", model: null, jsonMode: true },
   deepseek: { label: "DeepSeek", baseUrl: "https://api.deepseek.com/", model: "deepseek-chat", jsonMode: true },
   grok: { label: "Grok (xAI)", baseUrl: "https://api.x.ai/v1/", model: null, jsonMode: true },
+  // Free tiers, checked 2026-12-08 (DECISIONS 208). Groq: no card, about 1,000 requests a day
+  // per model; models are retired often, so the next one takes over. Mistral: the free
+  // Experiment plan, a phone number and no card; Mistral may train on what is sent.
+  groq: { label: "Groq", baseUrl: "https://api.groq.com/openai/v1/", model: "openai/gpt-oss-120b", jsonMode: true, fallbackModels: ["openai/gpt-oss-120b", "qwen/qwen3.8-27b", "openai/gpt-oss-20b"] },
+  mistral: { label: "Mistral", baseUrl: "https://api.mistral.ai/v1/", model: "mistral-small-latest", jsonMode: true, fallbackModels: ["mistral-small-latest", "ministral-8b-latest"] },
 };
+
+/** The order the app suggests (DECISIONS 208): a cheap paid key first (DeepSeek lasts long on a
+ * few dollars), then the free ones that answer most often, then the other paid ones. */
+export const SUGGESTED_ORDER = ["deepseek", "groq", "gemini", "mistral", "openrouter", "claude", "openai", "grok"];
 
 // ---- OpenRouter's free models (DECISIONS 199) ---------------------------------------------
 // OpenRouter lists its models publicly; a model whose id ends in ":free" costs nothing (50 requests a
@@ -75,6 +87,10 @@ export class LlmError extends Error {
     // a 429 that says the quota is used up (readLimit, DECISIONS 206): the next model may still
     // answer (Gemini counts per model), but no wait and no second try helps this one
     this.quota = quota;
+    // this model is gone (a free model OpenRouter still lists, DECISIONS 208): the next one may answer
+    this.nextModel = false;
+    // no model could be found for the provider
+    this.noModel = false;
     // no configured AI answered: the caller goes on by hand or by rule
     this.offline = offline;
   }
@@ -127,6 +143,75 @@ export function friendlyError(label, status, body) {
   return `${label} answered with HTTP ${status}.`;
 }
 
+// ---- the skip list (DECISIONS 208) ------------------------------------------------------------
+// On 2026-12-07 every step asked the same dead services again and again: Gemini overloaded on
+// every model, a free OpenRouter model that no longer exists (404), DeepSeek with no balance (402),
+// OpenAI and Grok with no model picked. Now a service that answered like that is skipped: a
+// dead one (no credit, unknown model, no model, rejected key, quota used up) for an hour, an
+// overloaded one for ten minutes, also across the steps of a video (a small file in the app's
+// data folder), and the user is told once per step. A test in Settings clears it, and so does
+// any answer. When every service is on the list, the overloaded ones are still tried.
+const DEAD_MS = 60 * 60 * 1000;
+const BUSY_MS = 10 * 60 * 1000;
+const skipFile = (env = process.env) => path.join(dataDir(env), "ai-skip.json");
+let skipEnv = process.env;
+export function useSkipEnv(env) {
+  skipEnv = env;
+}
+// only in the app (its data folder is set): tests and development never share one list
+// (the audit runs many failure cases in a row and turns it off: ITV_AI_SKIP=off)
+const skipOn = () => !!skipEnv.ITV_DATA_DIR && skipEnv.ITV_AI_SKIP !== "off";
+function readSkip() {
+  if (!skipOn()) return {};
+  try {
+    const all = JSON.parse(fs.readFileSync(skipFile(skipEnv), "utf8"));
+    const now = Date.now();
+    return Object.fromEntries(Object.entries(all).filter(([, v]) => v && v.until > now));
+  } catch {
+    return {};
+  }
+}
+function writeSkip(all) {
+  if (!skipOn()) return;
+  try {
+    fs.mkdirSync(path.dirname(skipFile(skipEnv)), { recursive: true });
+    fs.writeFileSync(skipFile(skipEnv), JSON.stringify(all, null, 2) + "\n");
+  } catch {
+    // only a memory between steps; never a reason to fail one
+  }
+}
+/** Why this error means "skip this service for a while": "dead", "busy" or null. */
+export function skipKind(err) {
+  if (!(err instanceof LlmError)) return null;
+  if (err.quota || [401, 402, 403, 404].includes(err.status) || err.noModel || /no credit left/i.test(err.message)) return "dead";
+  if (err.status >= 500 || err.status === 429) return "busy";
+  return null;
+}
+export function skipProvider(provider, err) {
+  const kind = skipKind(err);
+  if (!kind) return;
+  const all = readSkip();
+  all[provider] = { kind, until: Date.now() + (kind === "dead" ? DEAD_MS : BUSY_MS), reason: String(err.message).slice(0, 300) };
+  writeSkip(all);
+}
+export function clearSkip(provider) {
+  const all = readSkip();
+  if (!all[provider]) return;
+  delete all[provider];
+  writeSkip(all);
+}
+/** The services skipped right now: { provider: { kind, until, reason } }. */
+export const skippedNow = () => readSkip();
+const told = new Set();
+function tellSkip(provider, entry) {
+  if (told.has(provider)) return;
+  told.add(provider);
+  const label = PROVIDERS[provider]?.label ?? provider;
+  const mins = Math.max(1, Math.round((entry.until - Date.now()) / 60000));
+  const why = entry.kind === "dead" ? "it did not work a moment ago" : "it was overloaded a moment ago";
+  report({ step: "skip-provider", provider, kind: entry.kind, message: `${label} is skipped for about ${mins} min: ${why}. ${entry.reason} A test of its key in Settings, AI Apps tries it again at once.` });
+}
+
 // Retries and model switches are reported to whoever listens (main.mjs turns
 // them into progress lines, so the app's log shows them; docs/backup.md B).
 let listener = null;
@@ -149,7 +234,7 @@ const report = (e) => {
 export const ROUND_WAITS = [15, 30, 45, 60];
 
 // Overloaded (5xx), out of quota or rate-limited (429), or not reachable.
-const transient = (err) => err instanceof LlmError && (err.status >= 500 || err.status === 429 || (err.status === undefined && err.retryable));
+const transient = (err) => err instanceof LlmError && (err.status >= 500 || err.status === 429 || err.nextModel === true || (err.status === undefined && err.retryable));
 const why = (err) => (err.status ? `HTTP ${err.status}` : "no connection");
 
 // One provider. Each model gets 3 quick tries (chatOnce); a busy or
@@ -178,13 +263,13 @@ async function chatProvider(opts) {
         // only a busy model hands over; a rejected key or request does not
         if (!transient(e) || (i === 0 && round === 0 && opts.noFallback)) throw e;
         last = e;
-        if (!e.quota) quotaOnly = false;
+        if (!e.quota && !e.nextModel) quotaOnly = false;
         if (last.status === undefined) break;
       }
     }
     const noConnection = last.status === undefined;
-    // every model said its quota is used up: no wait brings it back (DECISIONS 206)
-    if (quotaOnly && last.quota) throw last;
+    // every model said its quota is used up, or is gone: no wait brings it back (DECISIONS 206, 208)
+    if (quotaOnly && (last.quota || last.nextModel)) throw last;
     if (round >= (noConnection ? Math.min(1, waits.length) : waits.length)) throw last;
     const label = p?.label ?? opts.provider;
     report({ step: "retry", provider: opts.provider, status: last.status ?? "network", round: round + 1, of: noConnection ? 1 : waits.length, waitSeconds: waits[round], message: `${label} is busy (${why(last)}). Trying again in ${waits[round]} s, round ${round + 1} of ${noConnection ? 1 : waits.length}.` });
@@ -204,14 +289,59 @@ export function setOtherKeys(list) {
 
 // A provider without a default model (OpenAI, Grok): the newest chat model its own list names.
 const NOT_CHAT = /image|audio|realtime|embedding|tts|whisper|transcribe|moderation|vision|search|dall-e|sora|codex/i;
-export async function pickModel({ provider, apiKey, fetchImpl = fetch, timeoutMs = 15000 }) {
+// DECISIONS 208: the newest of the provider's fast, cheap chat models (mini, fast, flash) when it
+// has one, else its newest chat model; remembered per provider, so Settings never says "Pick a model".
+export function bestDefault(list) {
+  const chat = list.filter((m) => typeof m?.id === "string" && !NOT_CHAT.test(m.id) && /^(gpt|grok|o\d)/i.test(m.id) && !/preview|\d{4}-\d{2}-\d{2}|latest$/i.test(m.id));
+  const all = chat.length ? chat : list.filter((m) => typeof m?.id === "string" && !NOT_CHAT.test(m.id) && /^(gpt|grok|o\d)/i.test(m.id));
+  const newest = (xs) => [...xs].sort((a, b) => (b.created ?? 0) - (a.created ?? 0))[0]?.id ?? null;
+  return newest(all.filter((m) => /mini|fast|flash/i.test(m.id) && !/nano/i.test(m.id))) ?? newest(all);
+}
+const modelsFile = () => path.join(dataDir(skipEnv), "ai-models.json");
+function rememberedModel(provider) {
+  if (!skipOn()) return null;
+  try {
+    const m = JSON.parse(fs.readFileSync(modelsFile(), "utf8"))?.[provider];
+    return m && Date.now() - m.at < 7 * 24 * 3600 * 1000 ? m.model : null;
+  } catch {
+    return null;
+  }
+}
+function rememberModel(provider, model) {
+  if (!skipOn()) return;
+  try {
+    let all = {};
+    try {
+      all = JSON.parse(fs.readFileSync(modelsFile(), "utf8")) ?? {};
+    } catch {
+      // first one
+    }
+    all[provider] = { model, at: Date.now() };
+    fs.mkdirSync(path.dirname(modelsFile()), { recursive: true });
+    fs.writeFileSync(modelsFile(), JSON.stringify(all, null, 2) + "\n");
+  } catch {
+    // only saves a lookup next time
+  }
+}
+export async function pickModel({ provider, apiKey, fetchImpl = fetch, timeoutMs = 15000, fresh = false }) {
   const p = PROVIDERS[provider];
   if (p.model) return p.model;
-  const res = await fetchImpl(new URL("models", p.baseUrl).toString(), { headers: { authorization: `Bearer ${apiKey}` }, signal: AbortSignal.timeout(timeoutMs) });
+  const kept = fresh ? null : rememberedModel(provider);
+  if (kept) return kept;
+  let res;
+  try {
+    res = await fetchImpl(new URL("models", p.baseUrl).toString(), { headers: { authorization: `Bearer ${apiKey}` }, signal: AbortSignal.timeout(timeoutMs) });
+  } catch (e) {
+    throw new LlmError(`Could not reach ${p.label}: ${redact(e?.message, apiKey)}`, { retryable: true });
+  }
   if (!res.ok) throw new LlmError(friendlyError(p.label, res.status, ""), { status: res.status });
-  const list = ((await res.json())?.data ?? []).filter((m) => typeof m?.id === "string" && !NOT_CHAT.test(m.id) && /^(gpt|grok|o\d)/i.test(m.id));
-  const best = list.sort((a, b) => (b.created ?? 0) - (a.created ?? 0))[0]?.id;
-  if (!best) throw new LlmError(`Pick a model for ${p.label} in Settings.`);
+  const best = bestDefault((await res.json().catch(() => ({})))?.data ?? []);
+  if (!best) {
+    const e = new LlmError(`${p.label} lists no chat model this key may use.`);
+    e.noModel = true;
+    throw e;
+  }
+  rememberModel(provider, best);
   return best;
 }
 
@@ -220,46 +350,94 @@ export async function pickModel({ provider, apiKey, fetchImpl = fetch, timeoutMs
 // the hand-written or rule-made path. With another key to try nobody waits for a busy
 // service first; only when all of them failed the configured one gets its long wait.
 export async function chat(opts) {
-  const others = opts.noFallback || opts.patient === false || opts.once ? [] : (opts.fallbacks ?? otherKeys).filter((k) => k.provider !== opts.provider);
-  if (!others.length) {
+  const all = opts.noFallback || opts.patient === false || opts.once ? [] : (opts.fallbacks ?? otherKeys).filter((k) => k.provider !== opts.provider);
+  // the skip list (DECISIONS 208): a key test and a single try ask the service itself
+  const useSkips = !(opts.noFallback || opts.patient === false || opts.once);
+  const skip = useSkips ? readSkip() : {};
+  const live = all.filter((k) => !skip[k.provider]);
+  const busyLater = all.filter((k) => skip[k.provider]?.kind === "busy");
+  const primarySkipped = skip[opts.provider];
+  for (const k of all) if (skip[k.provider]) tellSkip(k.provider, skip[k.provider]);
+  if (primarySkipped) tellSkip(opts.provider, primarySkipped);
+  const others = live;
+  if (!others.length && !primarySkipped && !busyLater.length) {
     try {
-      return await chatProvider(opts);
+      const text = await chatProvider(opts);
+      if (useSkips) clearSkip(opts.provider);
+      return text;
     } catch (e) {
+      if (useSkips) skipProvider(opts.provider, e);
       if (e instanceof LlmError && opts.patient !== false && !opts.noFallback) e.offline = true;
       throw e;
     }
   }
-  let first;
-  try {
-    return await chatProvider({ ...opts, patient: false });
-  } catch (e) {
-    if (!(e instanceof LlmError)) throw e;
-    first = e;
+  const firstLabel = PROVIDERS[opts.provider]?.label ?? opts.provider;
+  const tried = [];
+  let first = null;
+  let busy = false;
+  if (!primarySkipped) {
+    try {
+      const text = await chatProvider({ ...opts, patient: false });
+      if (useSkips) clearSkip(opts.provider);
+      return text;
+    } catch (e) {
+      if (!(e instanceof LlmError)) throw e;
+      first = e;
+      tried.push(firstLabel);
+      if (useSkips) skipProvider(opts.provider, e);
+      busy = transient(e) && e.status !== undefined && skipKind(e) !== "dead";
+    }
   }
-  const tried = [PROVIDERS[opts.provider]?.label ?? opts.provider];
-  let busy = transient(first) && first.status !== undefined;
-  for (const other of others) {
+  const tryOther = async (other) => {
     const label = PROVIDERS[other.provider].label;
-    report({ step: "fallback-provider", from: opts.provider, to: other.provider, status: first.status, message: `${tried[0]} did not answer, so ${label} is trying.` });
+    report({ step: "fallback-provider", from: opts.provider, to: other.provider, status: first?.status, message: `${tried[0] ?? firstLabel} did not answer, so ${label} is trying.` });
     try {
       const model = other.model ?? (await pickModel({ provider: other.provider, apiKey: other.apiKey, fetchImpl: opts.fetchImpl ?? fetch }));
       const text = await chatProvider({ ...opts, provider: other.provider, apiKey: other.apiKey, model, effort: null, patient: false, claudeClient: opts.claudeClient });
-      report({ step: "ai-used", from: opts.provider, to: other.provider, label, firstLabel: tried[0] });
-      return text;
+      if (useSkips) clearSkip(other.provider);
+      report({ step: "ai-used", from: opts.provider, to: other.provider, label, firstLabel });
+      return { text };
     } catch (e) {
       if (!(e instanceof LlmError) && e?.name !== "TimeoutError" && e?.name !== "TypeError") throw e;
       tried.push(label);
-      busy ||= transient(e) && e.status !== undefined;
+      if (useSkips && e instanceof LlmError) skipProvider(other.provider, e);
+      busy ||= transient(e) && e.status !== undefined && skipKind(e) !== "dead";
+      return null;
+    }
+  };
+  for (const other of others) {
+    const r = await tryOther(other);
+    if (r) return r.text;
+  }
+  // what was overloaded a moment ago gets one quick try now, the configured one first
+  {
+    if (primarySkipped?.kind === "busy") {
+      try {
+        const text = await chatProvider({ ...opts, patient: false });
+        clearSkip(opts.provider);
+        return text;
+      } catch (e) {
+        if (!(e instanceof LlmError)) throw e;
+        tried.push(firstLabel);
+        first ??= e;
+      }
+    }
+    for (const other of busyLater) {
+      const r = await tryOther(other);
+      if (r) return r.text;
     }
   }
-  if (busy) {
+  if (busy && !primarySkipped) {
     try {
-      return await chatProvider(opts);
+      const text = await chatProvider(opts);
+      clearSkip(opts.provider);
+      return text;
     } catch (e) {
       if (!(e instanceof LlmError)) throw e;
     }
   }
-  throw new LlmError(`None of your AI services answered right now (${tried.join(", ")}). Try again later, or write or paste the text by hand and go on.`, { status: first.status, offline: true });
+  const names = tried.length ? tried.join(", ") : [firstLabel, ...all.map((k) => PROVIDERS[k.provider]?.label ?? k.provider)].join(", ");
+  throw new LlmError(`None of your AI services answered right now (${names}). Try again later, or write or paste the text by hand and go on.`, { status: first?.status, offline: true });
 }
 
 // The effort field each OpenAI-compatible provider understands.
@@ -277,8 +455,10 @@ async function chatOnce({ provider, apiKey, model, effort = null, messages, json
   if (!p) throw new LlmError(`Unknown provider: ${provider}`);
   if (!apiKey) throw new LlmError(`No API key set for ${p.label}. Add it in Settings.`);
   let useModel = model || p.model;
-  if (!useModel) throw new LlmError(`Pick a model for ${p.label} in Settings.`);
-  if (isFreeChoice(provider, useModel)) useModel = await freeModel(useModel, fetchImpl);
+  // no model set (OpenAI, Grok): the provider's own list gives one (DECISIONS 208)
+  if (!useModel) useModel = await pickModel({ provider, apiKey, fetchImpl });
+  const free = isFreeChoice(provider, useModel);
+  if (free) useModel = await freeModel(useModel, fetchImpl);
 
   if (p.native) {
     // the SDK retries 429, 5xx and network errors itself (twice)
@@ -334,6 +514,12 @@ async function chatOnce({ provider, apiKey, model, effort = null, messages, json
     const quota = readLimit(res.status, text, res.headers).kind === "quota";
     const retryable = !quota && (res.status === 429 || res.status >= 500);
     lastError = new LlmError(quota ? quotaText(p.label) : friendlyError(p.label, res.status, text), { status: res.status, retryable, quota });
+    // a free model OpenRouter still lists but no longer serves: the next free one (DECISIONS 208)
+    if (res.status === 404 && (free || p.fallbackModels?.length)) {
+      lastError.nextModel = true;
+      report({ step: "model-gone", provider, model: useModel, status: 404 });
+      throw lastError;
+    }
     report({ step: "retry", provider, model: useModel, attempt: i + 1, of: attempts, status: res.status });
     if (!retryable) throw lastError;
     if (i < attempts - 1) await sleep(retryAfterMs(res) ?? backoffMs(i));
@@ -394,8 +580,13 @@ export const searchChat = (opts) => chatProvider({ ...opts, once: searchOnce });
 export async function testKey(opts) {
   // No tight max_tokens: reasoning models (Gemini 3.x) spend a small budget on
   // thinking and return empty content. A 200 already proves key and model.
-  await chat({ ...opts, messages: [{ role: "user", content: "Reply with the single word OK." }], allowEmpty: true, temperature: 0, patient: false });
-  return { ok: true, message: `${PROVIDERS[opts.provider].label} key works.` };
+  // No model saved (OpenAI, Grok): the app picks one itself and says which (DECISIONS 208).
+  const p = PROVIDERS[opts.provider];
+  const model = opts.model || p.model || (await pickModel({ provider: opts.provider, apiKey: opts.apiKey, fetchImpl: opts.fetchImpl ?? fetch, fresh: true }));
+  await chat({ ...opts, model, messages: [{ role: "user", content: "Reply with the single word OK." }], allowEmpty: true, temperature: 0, patient: false });
+  clearSkip(opts.provider);
+  const shown = isFreeChoice(opts.provider, model) ? "the best free model of today" : model;
+  return { ok: true, model, message: `${p.label} key works. Model: ${shown}.` };
 }
 
 // Models sometimes wrap JSON in a ```json fence or add a sentence around it.

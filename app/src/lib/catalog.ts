@@ -10,12 +10,24 @@ export type Provider = { id: string; label: string; model: string; keyUrl: strin
 
 export const LLM_PROVIDERS: Provider[] = [
   { id: "gemini", label: "Gemini", model: "gemini-3.5-flash", keyUrl: "https://aistudio.google.com/apikey", note: "Free tier available. Recommended to start." },
-  { id: "openrouter", label: "OpenRouter", model: "free", keyUrl: "https://openrouter.ai/keys", note: "One key, many models. The best free model needs no credit: 50 requests a day, 1,000 after a 10 USD purchase." },
+  { id: "openrouter", label: "OpenRouter", model: "free", keyUrl: "https://openrouter.ai/keys", note: "One key, many models. Free models need no credit: 50 answers a day, 20 a minute, 1,000 a day after a one time 10 USD purchase. A free model that is gone is skipped by itself." },
   { id: "claude", label: "Claude", model: "claude-sonnet-5-5", keyUrl: "https://console.anthropic.com/settings/keys" },
   { id: "openai", label: "ChatGPT (OpenAI API)", model: "", keyUrl: "https://platform.openai.com/api-keys", note: "Type the model name you want to use." },
-  { id: "deepseek", label: "DeepSeek", model: "deepseek-chat", keyUrl: "https://platform.deepseek.com/api_keys" },
+  { id: "deepseek", label: "DeepSeek", model: "deepseek-chat", keyUrl: "https://platform.deepseek.com/api_keys", note: "Paid, but cheap: a whole video's texts cost about one cent. The suggested first choice." },
   { id: "grok", label: "Grok (xAI)", model: "", keyUrl: "https://console.x.ai", note: "Type the model name you want to use." },
+  { id: "groq", label: "Groq", model: "openai/gpt-oss-120b", keyUrl: "https://console.groq.com/keys", note: "Free, no card: about 1,000 answers a day per model, 30 a minute. Fast. Good for scenes and small texts." },
+  { id: "mistral", label: "Mistral", model: "mistral-small-latest", keyUrl: "https://console.mistral.ai/api-keys", note: "Free Experiment plan: needs a phone number, low limits, and Mistral may use what you send to train its models." },
 ];
+
+/** The order the AI chain tries the other keys in when Settings saved none (DECISIONS 208):
+ *  a cheap paid key first, then the free ones, then the other paid ones. Mirrors keys.rs AI_NAMES. */
+export const SUGGESTED_AI_ORDER = ["deepseek", "groq", "gemini", "mistral", "openrouter", "claude", "openai", "grok"];
+export function aiOrder(saved: string[] | undefined): string[] {
+  const out: string[] = [];
+  for (const id of saved ?? []) if (SUGGESTED_AI_ORDER.includes(id) && !out.includes(id)) out.push(id);
+  for (const id of SUGGESTED_AI_ORDER) if (!out.includes(id)) out.push(id);
+  return out;
+}
 
 // The models offered per provider (DECISIONS 89), the strongest first, and
 // the efforts each takes. A provider without a list, or "Other model", takes
