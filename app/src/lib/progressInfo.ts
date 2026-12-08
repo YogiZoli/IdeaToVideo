@@ -144,6 +144,7 @@ export function lifeText(t: Track, now: number): string[] {
   const quiet = (now - t.lastEvent) / 1000;
   const state = t.pulse?.state;
   if (state === "stuck") out.push(`This step seems stuck: nothing has moved for ${quiet >= 600 ? span(quiet) : "10 min"}, no work and no news. You can wait, it goes on as long as it runs, or press Stop.`);
+  else if (quiet > 30 && !state) out.push(`No news from this step for ${span(quiet)}. It is still running; the app checks every 15 s.`);
   else if (quiet > 60 && state === "working") out.push(`No new step for ${span(quiet)}, but it is busy working on it.`);
   else if (quiet > 60 && state === "waiting") out.push(`Waiting for the service: no answer for ${span(quiet)} yet. The app is still connected and checks every 15 s.`);
   return out;
@@ -199,13 +200,19 @@ export type Track = {
   slept: number;
   /** the last check-in of the core (runner.rs) */
   pulse: { state: PulseState; at: number } | null;
+  /** the estimate rests on this computer's own earlier runs (DECISIONS 207) */
+  measured: boolean;
+  /** seconds left that the runner measured itself (the render's frames per second), and when */
+  realLeft: { seconds: number; at: number } | null;
+  /** what is counted, in words: "Frame 812 of 20,572 (9.4 a second)" */
+  count: string | null;
 };
 
 const BUILD_FLOORS: Record<string, number> = { build: 0, lint: 5, check: 12, snapshots: 72, sheet: 95 };
 const VOICE_TAIL: Record<string, number> = { joining: 92, mixing: 95, sentences: 99 };
 
 export function fresh(command: string, project: string | null): Track {
-  return { command, project, started: Date.now(), expect: null, base: null, real: null, realFrom: null, floor: 0, phase: null, waiting: null, last: {}, lastEvent: Date.now(), alive: null, slept: 0, pulse: null };
+  return { command, project, started: Date.now(), expect: null, base: null, real: null, realFrom: null, floor: 0, phase: null, waiting: null, last: {}, lastEvent: Date.now(), alive: null, slept: 0, pulse: null, measured: false, realLeft: null, count: null };
 }
 
 function setReal(t: Track, value: number) {
@@ -248,6 +255,9 @@ export function apply(t: Track, s: Record<string, unknown>) {
   if (s.step === "estimate" && typeof s.expectSeconds === "number") {
     t.expect = s.expectSeconds;
     t.base = s.expectSeconds;
+    t.measured = s.measured === true;
+    t.realLeft = null;
+    t.count = null;
     t.started = Date.now();
     t.real = null;
     t.realFrom = null;
@@ -261,7 +271,14 @@ export function apply(t: Track, s: Record<string, unknown>) {
     if (s.step === "repairing" || s.step === "fallback") t.expect = (t.expect ?? t.base) + t.base * 0.8;
     if (s.step === "retry") t.expect = (t.expect ?? t.base) + (typeof s.waitSeconds === "number" ? s.waitSeconds + 5 : 8);
   }
-  if (command === "render-video" && typeof s.percent === "number") setReal(t, s.percent);
+  if (command === "render-video" && typeof s.percent === "number") {
+    setReal(t, s.percent);
+    // the stage in words and the real frames (DECISIONS 207)
+    if (typeof s.words === "string") t.phase = s.words;
+    const n = (x: number) => x.toLocaleString("en-US");
+    if (typeof s.frame === "number" && typeof s.frames === "number" && s.frames > 0) t.count = `Frame ${n(s.frame)} of ${n(s.frames)}${typeof s.fps === "number" ? ` (${s.fps} a second)` : ""}`;
+    if (typeof s.leftSeconds === "number") t.realLeft = { seconds: s.leftSeconds, at: Date.now() };
+  }
   if (command === "make-voice") {
     if (s.step === "voice" && typeof s.block === "number" && typeof s.of === "number") {
       const inBlock = typeof s.sentence === "number" && typeof s.sentences === "number" ? s.sentence / s.sentences : 0;
@@ -279,7 +296,6 @@ export function apply(t: Track, s: Record<string, unknown>) {
 export function measure(t: Track, now: number) {
   const elapsed = (now - t.started) / 1000;
   const byTime = percentByTime(elapsed, t.expect);
-  const percent = Math.round(Math.min(99, t.real ?? Math.max(t.floor, byTime)));
   let left: number | null = t.expect ? Math.max(0, t.expect - elapsed) : null;
   // a measured rate, once there is enough of it: from where `real` started
   // moving, so a quick setup stage does not promise "finishing now"
@@ -287,8 +303,18 @@ export function measure(t: Track, now: number) {
     const rate = (t.real - t.realFrom.value) / ((now - t.realFrom.at) / 1000);
     if (rate > 0) left = (100 - t.real) / rate;
   }
-  const late = t.expect !== null && t.real === null && elapsed > t.expect * 1.4;
-  return { percent, left, late, elapsed };
+  // the runner's own count (the render's frames per second) wins over everything
+  if (t.realLeft) left = Math.max(0, t.realLeft.seconds - (now - t.realLeft.at) / 1000);
+  // a time left is said only when it rests on something real: a measured rate, or this
+  // computer's own earlier runs of the step; a first guess is not shown (DECISIONS 207)
+  const known = t.realLeft !== null || (t.real !== null && t.realFrom !== null && t.real - t.realFrom.value >= 3) || t.measured;
+  if (!known) left = null;
+  // the percent: a real count when there is one; by time only against this computer's own
+  // earlier runs; else none (the bar moves without a number). A render counts frames only.
+  const raw = t.real ?? (t.command === "render-video" ? 0 : t.measured ? Math.max(t.floor, byTime) : t.floor > 0 ? t.floor : null);
+  const percent: number | null = raw === null ? null : Math.round(Math.min(99, raw));
+  const late = t.expect !== null && t.real === null && known && elapsed > t.expect * 1.4;
+  return { percent, left, late, elapsed, known };
 }
 
 

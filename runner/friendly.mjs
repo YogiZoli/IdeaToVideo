@@ -44,7 +44,11 @@ export function friendlyMessage(error) {
   }
   if (LOCKED.test(m)) return "A file this step needs is locked or not allowed. Close other programs that may hold it (a video player, a sync tool) and press the button again.";
   if (MISSING.test(m) && RAW.test(m)) return `A file this step needs is missing. Press the button again; if it happens again, start the step from its tab.`;
-  if (/^The render failed/i.test(m)) return `The render stopped before it finished. ${AGAIN}`;
+  if (/^The render failed/i.test(m)) {
+    // the engine names the stage it stopped in (DECISIONS 207: the user saw no reason at all)
+    const stage = /"failedStage":"([^"]{3,60})"/.exec(m)?.[1];
+    return `The render stopped before it finished${stage ? `, at the stage "${stage}"` : ""}. ${AGAIN}`;
+  }
   if (/^ffmpeg failed/i.test(m)) return `The sound or video work on this computer stopped. Check that the file plays in a video player, then press the button again.`;
   if (RAW.test(m)) {
     // a sentence of ours with a program's words in the middle: ours stay, those go

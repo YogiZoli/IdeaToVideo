@@ -96,7 +96,7 @@ export type NewIdentity = Omit<Identity, "schema" | "id" | "folder"> & { id?: un
 export type IdentityRef = { id: string; name: string; folder: string; youtubeUrl: string | null };
 export type Edition = { product: string; tier: "Solo" | "Agency"; identityLimit: number | null; copyKeysDefault: boolean };
 export type KeySource = { app: boolean; identity: boolean };
-export type Job = { id: number; command: string; identity: string | null; identityName: string | null; project: string | null; state: "running" | "waiting" };
+export type Job = { id: number; command: string; identity: string | null; identityName: string | null; project: string | null; state: "running" | "waiting"; waitingFor?: string | null };
 
 export type AvatarStyle = "cutout" | "circle" | "card" | "full" | "overlay";
 export type AvatarPosition = "bottom-right" | "bottom-left" | "top-right" | "top-left";

@@ -66,7 +66,11 @@
   const status = $derived(
     !t || !m || (t.expect === null && t.real === null)
       ? "Starting..."
-      : m.late
+      : !m.known
+        ? command === "render-video"
+          ? "Time left: shown once the first frames are recorded."
+          : "First time on this computer, so no time estimate yet."
+        : m.late
         ? "Taking longer than usual this time. It is still working: the clock keeps running."
         : m.left !== null && m.left < 4
           ? "Finishing now..."
@@ -79,11 +83,17 @@
 <div class="progress" role="status" aria-live="polite" bind:this={root}>
   <div class="line">
     <span class="label">{label}</span>
-    <span class="pct">{m?.percent ?? 0}%</span>
+    <span class="pct">{t?.waiting ? "Waiting" : m?.percent === null || m?.percent === undefined ? "" : `${m.percent}%`}</span>
   </div>
-  <progress max="100" value={m?.percent ?? 0}></progress>
+  {#if t?.waiting}
+    <progress max="100" value="0"></progress>
+  {:else if m && m.percent !== null}
+    <progress max="100" value={m.percent}></progress>
+  {:else}
+    <progress></progress>
+  {/if}
   <div class="line">
-    <span class="hint">{t?.waiting ?? `${t?.phase ? `Now: ${t.phase}.` : "Working."} ${status}`}</span>
+    <span class="hint">{t?.waiting ?? `${t?.phase ? `Now: ${t.phase}.` : "Working."}${t?.count ? ` ${t.count}.` : ""} ${status}`}</span>
     <span class="hint clock">Running for {clock(m?.elapsed ?? 0)}{checked ? ` · ${checked}` : ""}</span>
   </div>
   {#each life as line (line)}<p class="hint life">{line}</p>{/each}

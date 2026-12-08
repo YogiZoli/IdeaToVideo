@@ -40,7 +40,7 @@ test("the thumbnail is not a step of the video any more: it is on the Publishing
 
 test("the render bar follows the frames and does not promise the end after the setup", () => {
   const t = fresh("render-video", "C:/P/x");
-  apply(t, { step: "estimate", expectSeconds: 400 });
+  apply(t, { step: "estimate", expectSeconds: 400, measured: true });
   const t0 = t.started;
   apply(t, { step: "render", percent: 3 });
   // two seconds of setup must not read as "finishing now"
@@ -51,6 +51,25 @@ test("the render bar follows the frames and does not promise the end after the s
   m = measure(t, t0 + 200000);
   assert.equal(m.percent, 49);
   assert.ok(m.left > 150 && m.left < 250, `left ${m.left}`);
+});
+
+test("a first time step shows no time left and no made-up percent; the render's own count wins (DECISIONS 207)", () => {
+  const t = fresh("make-scenes", null);
+  apply(t, { step: "estimate", expectSeconds: 100 });
+  let m = measure(t, t.started + 50000);
+  assert.equal(m.left, null, "a guess is not shown");
+  assert.equal(m.percent, null, "no percent without a count");
+  const r = fresh("render-video", null);
+  apply(r, { step: "estimate", expectSeconds: 2305 });
+  m = measure(r, r.started + 60000);
+  assert.equal(m.left, null);
+  assert.equal(m.percent, 0, "the render fills only with frames");
+  apply(r, { step: "render", stage: "capture", words: "Recording frames", percent: 27, frame: 5500, frames: 20572, fps: 9.4, leftSeconds: 1600 });
+  m = measure(r, Date.now());
+  assert.equal(m.percent, 27);
+  assert.ok(m.left > 1590 && m.left <= 1600, String(m.left));
+  assert.equal(r.count, "Frame 5,500 of 20,572 (9.4 a second)");
+  assert.equal(r.phase, "Recording frames");
 });
 
 test("a repaired or retried AI call makes the estimate longer", () => {

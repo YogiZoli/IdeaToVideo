@@ -8,7 +8,19 @@
   import { jobList, onJobsChanged, stopJob, type Job } from "./api";
   import { log } from "./logger";
   import { lidState } from "./progressInfo";
-  import { pilots } from "./work.svelte";
+  import { pilots, work, track, measure, startWork } from "./work.svelte";
+  startWork();
+  // each job its own bar and state, apart from the others (DECISIONS 207)
+  function rowState(j: Job): { text: string; percent: number | null } {
+    if (j.state === "waiting") return { text: j.waitingFor ?? "Waiting for its turn", percent: null };
+    const t = track(j.project, j.command);
+    if (!t) return { text: "Starting", percent: null };
+    const m = measure(t, work.now);
+    const quiet = Math.round((work.now - t.lastEvent) / 1000);
+    const left = m.left !== null && m.known ? (m.left >= 90 ? `, about ${Math.round(m.left / 60)} min left` : m.left >= 5 ? `, about ${Math.round(m.left)} s left` : ", finishing") : "";
+    const what = t.count ?? t.phase ?? "Running";
+    return { text: `${what}${left}${quiet > 30 ? `. No news for ${quiet} s` : ""}`, percent: m.percent };
+  }
 
   let { openJob }: { openJob: (j: Job) => void } = $props();
 
@@ -105,7 +117,11 @@
             <button type="button" class="item" disabled={!j.project} onclick={() => { open = false; openJob(j); }}>
               <span class="what">{label(j.command)}</span>
               <span class="where">{j.identityName ?? ""}{j.project ? `, ${video(j.project)}` : ""}</span>
-              <span class="state" class:wait={j.state === "waiting"}>{j.state === "running" ? "Running" : "Waiting"}</span>
+              <span class="state" class:wait={j.state === "waiting"}>{j.state === "running" ? (rowState(j).percent !== null ? `${rowState(j).percent}%` : "Running") : "Waiting"}</span>
+              <span class="detail">{rowState(j).text}</span>
+              {#if j.state === "running"}
+                {#if rowState(j).percent !== null}<progress class="bar" max="100" value={rowState(j).percent}></progress>{:else}<progress class="bar"></progress>{/if}
+              {/if}
             </button>
             <button type="button" class="ghost stop" onclick={() => stop(j)}>{j.state === "waiting" ? "Cancel" : "Stop"}</button>
           </div>
@@ -128,6 +144,8 @@
   .item { display: grid; grid-template-columns: 110px 1fr auto; gap: 10px; text-align: left; border: none; background: none; padding: 7px 10px; border-radius: 6px; }
   .what { font-weight: 600; }
   .where { color: var(--muted-foreground); font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .state { font-size: 12px; color: var(--success); }
+  .state { font-size: 12px; color: var(--success); font-variant-numeric: tabular-nums; }
+  .detail { grid-column: 1 / -1; font-size: 12px; color: var(--muted-foreground); }
+  .bar { grid-column: 1 / -1; width: 100%; height: 6px; }
   .state.wait { color: var(--warning-text); }
 </style>

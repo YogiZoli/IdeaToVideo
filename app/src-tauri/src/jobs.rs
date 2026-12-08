@@ -19,7 +19,13 @@ use serde_json::{json, Value};
 /// (docs/identity.md 9).
 pub const LOCAL_HEAVY_LIMIT: usize = 1;
 
-const LOCAL_HEAVY: &[&str] = &["build-video", "check-video", "visual-check", "render-video", "avatar-layout", "brand-preview", "motion-preview", "broll-auto-find", "broll-auto-find-checked"];
+const LOCAL_HEAVY: &[&str] = &["build-video", "check-video", "avatar-layout", "brand-preview", "motion-preview", "broll-auto-find", "broll-auto-find-checked"];
+
+/// The render has its own lane (DECISIONS 207): it runs below normal priority, so a preview of
+/// another video can be built and checked while a long render records its frames. Two renders
+/// still go one at a time. The picture check is an AI job now (on request only, with a time
+/// cap), not local heavy work: on 2026-12-07 it held the render back for 15 minutes.
+const RENDER: &[&str] = &["render-video"];
 
 /// Commands that spend a key on real work. Quick lookups (test a key, list
 /// voices or avatars, a cost estimate, a voice sample) are not jobs.
@@ -65,6 +71,7 @@ const PICTURE_JOBS: &[&str] = &["thumbnail-make"];
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Class {
     LocalHeavy,
+    Render,
     /// The key in use: "<key name>@<owner>", owner "app" or an Identity id.
     Key(String),
     Free,
@@ -73,6 +80,9 @@ pub enum Class {
 pub fn class_of(command: &str, key: Option<(&str, &str)>) -> Class {
     if LOCAL_HEAVY.contains(&command) {
         return Class::LocalHeavy;
+    }
+    if RENDER.contains(&command) {
+        return Class::Render;
     }
     match key {
         Some((name, owner)) if PICTURE_JOBS.contains(&command) => Class::Key(format!("{name}@{owner} pictures")),
@@ -95,6 +105,8 @@ struct Job {
     info: Info,
     class: Class,
     running: bool,
+    /// What it waits for, in words, while it waits (the Jobs list says it).
+    waiting_for: Option<String>,
     /// Stop was pressed while it waited: it leaves the queue without running.
     cancelled: bool,
 }
@@ -118,6 +130,7 @@ impl State {
             Class::LocalHeavy if self.heavy_running() >= limit => {
                 self.jobs.iter().find(|j| j.running && j.class == Class::LocalHeavy)
             }
+            Class::Render => self.jobs.iter().find(|j| j.running && j.class == Class::Render),
             Class::Key(k) if self.key_busy(k) => self.jobs.iter().find(|j| j.running && j.class == *class),
             _ => None,
         }
@@ -162,7 +175,7 @@ impl Jobs {
         let mut s = self.state.lock().unwrap_or_else(|e| e.into_inner());
         s.next += 1;
         let id = s.next;
-        s.jobs.push(Job { id, info, class: class.clone(), running: false, cancelled: false });
+        s.jobs.push(Job { id, info, class: class.clone(), running: false, waiting_for: None, cancelled: false });
         let mut told = false;
         loop {
             if s.jobs.iter().any(|j| j.id == id && j.cancelled) {
@@ -177,6 +190,13 @@ impl Jobs {
                 b => Some(b.map(waiting_text)),
             };
             let Some(msg) = blocked else { break };
+            let text = msg.clone().unwrap_or_else(|| "Waiting for an earlier job of the same kind.".into());
+            if let Some(j) = s.jobs.iter_mut().find(|j| j.id == id) {
+                if j.waiting_for.as_deref() != Some(text.as_str()) {
+                    j.waiting_for = Some(text);
+                    self.changed.notify_all();
+                }
+            }
             if !told {
                 told = true;
                 drop(s);
@@ -188,6 +208,7 @@ impl Jobs {
         }
         if let Some(j) = s.jobs.iter_mut().find(|j| j.id == id) {
             j.running = true;
+            j.waiting_for = None;
         }
         self.changed.notify_all();
         Some(Ticket { jobs: self, id })
@@ -224,6 +245,7 @@ impl Jobs {
                         "identityName": j.info.identity_name,
                         "project": j.info.project,
                         "state": if j.running { "running" } else { "waiting" },
+                        "waitingFor": j.waiting_for,
                     })
                 })
                 .collect(),
@@ -267,6 +289,7 @@ fn waiting_text(j: &Job) -> String {
     let who = j.info.identity_name.as_deref().map(|n| format!(" ({n})")).unwrap_or_default();
     match j.class {
         Class::LocalHeavy => format!("Waiting: {what}{video}{who} runs first. This computer does one at a time."),
+        Class::Render => format!("Waiting: {what}{video}{who} runs first. One render at a time."),
         _ => format!("Waiting: {what}{video}{who} uses the same key. One key does one job at a time."),
     }
 }
@@ -283,7 +306,8 @@ mod tests {
 
     #[test]
     fn classes() {
-        assert_eq!(class_of("render-video", None), Class::LocalHeavy);
+        assert_eq!(class_of("render-video", None), Class::Render, "the render has its own lane (DECISIONS 207)");
+        assert_eq!(class_of("build-video", None), Class::LocalHeavy);
         assert_eq!(class_of("brand-preview", None), Class::LocalHeavy, "the Brand preview renders stills");
         assert_eq!(class_of("motion-preview", None), Class::LocalHeavy, "the Motion preview renders a video");
         assert_eq!(class_of("write-script", Some(("gemini", "app"))), Class::Key("gemini@app".into()));
@@ -391,5 +415,29 @@ mod tests {
         h.join().unwrap();
         assert!(!jobs.cancel_waiting(first.id()), "a running job is stopped through its run, not here");
         assert_eq!(jobs.list().as_array().unwrap().len(), 1);
+    }
+
+    #[test]
+    fn a_preview_builds_while_another_video_renders() {
+        // DECISIONS 207: one video renders, the next one's preview is built meanwhile
+        let jobs = Arc::new(Jobs::default());
+        let render = jobs.start(info("render-video", "/p/A"), class_of("render-video", None), &mut |_| {}).unwrap();
+        let mut waited = false;
+        let build = jobs.start(info("build-video", "/p/B"), class_of("build-video", None), &mut |_| waited = true);
+        assert!(build.is_some());
+        assert!(!waited, "the build did not wait for the render");
+        // a second render waits, and the list says what for
+        let j3 = jobs.clone();
+        let h = std::thread::spawn(move || {
+            let _t = j3.start(info("render-video", "/p/C"), Class::Render, &mut |_| {});
+        });
+        std::thread::sleep(Duration::from_millis(150));
+        let list = jobs.list();
+        let waiting = list.as_array().unwrap().iter().find(|j| j["project"] == "/p/C").cloned().unwrap();
+        assert_eq!(waiting["state"], "waiting");
+        assert!(waiting["waitingFor"].as_str().unwrap().contains("One render at a time"), "{waiting}");
+        drop(build);
+        drop(render);
+        h.join().unwrap();
     }
 }

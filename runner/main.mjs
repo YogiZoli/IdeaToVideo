@@ -1477,7 +1477,7 @@ const commands = {
     appendLog(projectDir, `render: start (${q})`);
     let r;
     try {
-      r = await timed("render", videoSeconds(projectDir), emit, () => renderVideo(projectDir, { quality: q, onProgress: (p) => emit({ event: "progress", ...p }) }));
+      r = await timed(q === "draft" ? "render-draft" : "render-stream", videoSeconds(projectDir), emit, () => renderVideo(projectDir, { quality: q, onProgress: (p) => emit({ event: "progress", ...p }) }));
     } catch (e) {
       mark({ state: "failed", quality: q, error: String(e.message).slice(0, 2000) });
       appendLog(projectDir, `render: failed, ${e.message}`);

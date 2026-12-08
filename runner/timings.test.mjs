@@ -29,6 +29,6 @@ test("timed: tells the UI first, records after", async () => {
   const events = [];
   const r = await timed("refill", 1, (e) => events.push(e), async () => new Promise((ok) => setTimeout(() => ok("done"), 30)), { env });
   assert.equal(r, "done");
-  assert.deepEqual(events[0], { event: "progress", step: "estimate", timing: "refill", expectSeconds: DEFAULTS.refill.min > DEFAULTS.refill.perUnit ? DEFAULTS.refill.min : DEFAULTS.refill.perUnit });
+  assert.deepEqual(events[0], { event: "progress", step: "estimate", timing: "refill", expectSeconds: DEFAULTS.refill.min > DEFAULTS.refill.perUnit ? DEFAULTS.refill.min : DEFAULTS.refill.perUnit, measured: false });
   assert.ok(JSON.parse(fs.readFileSync(path.join(env.ITV_DATA_DIR, "timings.json"), "utf8")).refill.length === 1);
 });

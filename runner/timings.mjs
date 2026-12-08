@@ -23,7 +23,10 @@ export const DEFAULTS = {
   "music-length": { perUnit: 0.2, min: 20 }, // per second of video (8 min of music: 95 s, measured 2026-10-05)
   remix: { perUnit: 6, min: 5 }, // per music change (a new mix)
   avatar: { perUnit: 15, min: 90 }, // per second of avatar clips (HeyGen renders)
-  render: { perUnit: 1.5, min: 20 }, // per second of video (71 s: 102 s)
+  render: { perUnit: 1.5, min: 20 }, // retired 2026-12-08: disk capture, setup counted per second (an 11 minute video said 38 minutes)
+  // DECISIONS 207: streaming capture; the setup (about 45 s) is counted once, not per second of video
+  "render-stream": { perUnit: 1.2, min: 20, fixed: 45 }, // per second of video, Standard (30 frames a second)
+  "render-draft": { perUnit: 0.6, min: 20, fixed: 45 }, // per second of video, Draft (15 frames a second)
   "brand-preview": { perUnit: 3, min: 12 }, // per scene of the sample (5 scenes: 15 s, measured 2026-10-02)
   "motion-preview": { perUnit: 8, min: 30 }, // per scene of the sample, a draft render (6 scenes, 18 s of video)
   "broll-plan": { perUnit: 25, min: 15 }, // per plan (one AI call, a guess until measured)
@@ -52,14 +55,22 @@ export function expectSeconds(step, units, { env = process.env } = {}) {
   if (!d) throw new Error(`No timing for ${step}`);
   const seen = load(env)[step];
   const perUnit = Array.isArray(seen) && seen.length ? median(seen) : d.perUnit;
-  return Math.round(Math.max(d.min, perUnit * Math.max(1, units)));
+  return Math.round(Math.max(d.min, (d.fixed ?? 0) + perUnit * Math.max(1, units)));
+}
+
+/** Has this computer done this step before? */
+export function wasMeasured(step, { env = process.env } = {}) {
+  const seen = load(env)[step];
+  return Array.isArray(seen) && seen.length > 0;
 }
 
 // After a successful run: remember seconds per unit (last KEEP runs).
 export function recordTiming(step, seconds, units, { env = process.env } = {}) {
   if (!DEFAULTS[step] || !(seconds > 0) || !(units > 0)) return;
   const all = load(env);
-  all[step] = [...(all[step] ?? []), Math.round((seconds / units) * 1000) / 1000].slice(-KEEP);
+  // a fixed part (the render's setup) is not spread over the units
+  const per = Math.max(0.01, (seconds - (DEFAULTS[step].fixed ?? 0)) / units);
+  all[step] = [...(all[step] ?? []), Math.round(per * 1000) / 1000].slice(-KEEP);
   try {
     fs.mkdirSync(path.dirname(file(env)), { recursive: true });
     fs.writeFileSync(file(env), JSON.stringify(all, null, 2) + "\n");
@@ -71,7 +82,9 @@ export function recordTiming(step, seconds, units, { env = process.env } = {}) {
 // Runs fn, tells the UI up front how long it should take, records the time.
 export async function timed(step, units, emit, fn, { env = process.env } = {}) {
   const expect = expectSeconds(step, units, { env });
-  emit({ event: "progress", step: "estimate", timing: step, expectSeconds: expect });
+  // measured: this computer has done this step before, so the number is its own, not a guess
+  // (DECISIONS 207: the bar shows a time left only when it rests on something real)
+  emit({ event: "progress", step: "estimate", timing: step, expectSeconds: expect, measured: wasMeasured(step, { env }) });
   const t0 = Date.now();
   const r = await fn();
   recordTiming(step, (Date.now() - t0) / 1000, units, { env });
