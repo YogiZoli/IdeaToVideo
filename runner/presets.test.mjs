@@ -159,3 +159,35 @@ test("the style sheet shows the tokens, and a brand preset takes the channel's",
   for (const t of preset.templates) assert.ok(html.includes(t.label), t.label);
   assert.ok(html.includes("gsap.min.js"));
 });
+
+// DECISIONS 215: the engine treats a tween on an object with a setter as one that might change a
+// sound's volume, and then steps the whole timeline at 60 frames a second for every sound. With a
+// drawn scene on every step, lesson 1 of ZG C2C (80 scenes in 3D) went past the check's 120 s.
+test("no pack draws through a getter and setter, and the pinned GSAP drives a method instead", async () => {
+  const root = path.join(path.dirname(new URL(import.meta.url).pathname.replace(/^\/(\w:)/, "$1")), "presets");
+  const files = [];
+  const walk = (d) => {
+    for (const e of fs.readdirSync(d, { withFileTypes: true })) {
+      const p = path.join(d, e.name);
+      if (e.isDirectory()) walk(p);
+      else if (/\.js$/.test(e.name) && p.includes(`${path.sep}pack${path.sep}`)) files.push(p);
+    }
+  };
+  walk(root);
+  assert.ok(files.length >= 4);
+  for (const f of files) assert.doesNotMatch(fs.readFileSync(f, "utf8"), /\bset\s+[A-Za-z_$][\w$]*\s*\(/, path.relative(root, f));
+
+  const gsapFile = path.join(root, "..", "..", "app", "src-tauri", "engine", "node_modules", "gsap", "dist", "gsap.js");
+  if (!fs.existsSync(gsapFile)) return; // the engine is fetched, not in every checkout
+  const { createRequire } = await import("node:module");
+  const { gsap } = createRequire(import.meta.url)(gsapFile);
+  let value = 0;
+  const got = [];
+  const proxy = { p: function (k) { if (arguments.length === 0) return value; value = k; got.push(k); } };
+  assert.equal(Object.getOwnPropertyDescriptor(proxy, "p").set, undefined);
+  const tl = gsap.timeline({ paused: true });
+  tl.to(proxy, { p: 1, duration: 4, ease: "none" }, 0);
+  tl.seek(1, true);
+  tl.seek(3, true);
+  assert.deepEqual(got.map((k) => Math.round(k * 100) / 100).slice(-2), [0.25, 0.75]);
+});

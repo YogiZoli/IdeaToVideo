@@ -812,13 +812,15 @@
     KINDS[kind].words(view, tl, vars);
     // Every frame of this scene goes through this one value (see the top of this file).
     var value = 0;
+    // A method, not a getter and setter: GSAP reads it with p() and sets it with p(k). The engine
+    // treats a tween on an object with a setter as one that might change a sound's volume, and
+    // then steps the whole timeline at 60 frames a second for every sound to measure it: with a
+    // drawn scene on every step that took minutes and the check ran out of time (DECISIONS 215).
     var proxy = {
-      get p() {
-        return value;
-      },
-      // The engine moves every scene's timeline on every frame, also one that is over:
-      // a scene draws only inside its own time (DECISIONS 151).
-      set p(k) {
+      p: function (k) {
+        if (arguments.length === 0) return value;
+        // The engine moves every scene's timeline on every frame, also one that is over:
+        // a scene draws only inside its own time (DECISIONS 151).
         var same = k === value;
         value = k;
         if (k <= 0 || k >= 1 || (same && view.g)) return;

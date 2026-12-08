@@ -1,10 +1,19 @@
 # STATUS: IdeaToVideo
 
-Frissítve: 2026-12-08 (új thumbnail képmodell: Seedream 5.5 OpenRouteren, DECISIONS 214; a jelenetterv nem bukik el apróságon, DECISIONS 213; az első kézzel készült videó javításai, DECISIONS 209 és 212 között; az Identity célja, DECISIONS 207 és 208; thumbnail 429 javítás, DECISIONS 206; a következő lépés mindig látszik, DECISIONS 203 és 204, Phase 11 2. tétel kész; az új menü, DECISIONS 202; sorrend: előbb a napi használat, DECISIONS 201; stratégia, DECISIONS 199 és 200)
+Frissítve: 2026-12-08 (minden log átolvasva, a hosszú 3D videó ellenőrzése másodpercek alatt, DECISIONS 215; új thumbnail képmodell: Seedream 5.5 OpenRouteren, DECISIONS 214; a jelenetterv nem bukik el apróságon, DECISIONS 213; az első kézzel készült videó javításai, DECISIONS 209 és 212 között; az Identity célja, DECISIONS 207 és 208; thumbnail 429 javítás, DECISIONS 206; a következő lépés mindig látszik, DECISIONS 203 és 204, Phase 11 2. tétel kész; az új menü, DECISIONS 202; sorrend: előbb a napi használat, DECISIONS 201; stratégia, DECISIONS 199 és 200)
 
 End goal: helyben telepíthető asztali app, ami egy YouTube videót végigvisz ötlettől kész MP4-ig, a user saját gépén és kulcsaival, a HyperFrames motorral és a teljes HyperFrames registry katalógussal (234 komponens, DECISIONS 130).
 
 Fázisok (PRD 13): 0 pipeline Node-ra (**kész**) · 1 Tauri váz, onboarding, config és kulcstár, LLM (**kész, PR #2**) · 2 teljes menet a UI-ban (**kész, 2026-10-06, PR a main felé, merge-ölve**) · 3 pilot (**kész, 2026-10-07, PR #5**) · 4 kiadás (README kész; a többi később).
+
+## Now (2026-12-08, minden log átolvasva, a hibák javítva, DECISIONS 215)
+
+- **Az 1. lecke ellenőrzése:** a ZG C2C 1. lecke (explainer-3d, 80 jelenet) buildje tizenegyszer bukott el ezzel: "Check did not finish within its deadline". Az ok: a motor minden hangnál megnézi, változtathatja-e egy animáció a hangerőt, és a 3D jelenetek rajzoló objektuma (egy setter) gyanús volt neki, ezért az egész videót végiglépte 60 kocka per másodperccel, minden lépésnél 3D rajzolással. Most a rajzolás egy metóduson megy, a kép ugyanaz. Az 1. lecke másolatán a teljes ellenőrzés 25 másodperc, 0 hiba (eddig 120 másodperc után elbukott). Ugyanez a javítás a stick-world, archive-collage, night-case-file és Soft Clay presetekben. A renderben is gyorsít.
+- **Ha egy ellenőrzés mégis kifut az időből,** a pillanatokat két félben nézi újra, kell esetén tovább felezve.
+- **Ha egyik AI sem válaszol,** a hibaüzenet most megmondja szolgáltatásonként, miért (például: DeepSeek: no credit left, Grok: no model). Ha várással nem javul, nem írja azt, hogy "Try again later", hanem hogy tölts fel kreditet vagy válassz másik AI-t a Settings, AI Apps oldalon.
+- **A többi log:** errors.log, a napi logok (IdeaToVideo és RecCut), a projektek log.txt fájljai december 1 óta. Minden más hiba már javítva volt korábban (RecCut "Cannot allocate memory", a render 42 GB ideiglenes képe, "Pick a model", a jelenetterv), vagy nem az app hibája (nincs kredit, Gemini napi kvóta, ElevenLabs khmer, Stop gomb). A thumbnail hibákhoz nem nyúltam.
+- **Tesztek:** npm test 846 teszt, 844 jó, 2 kihagyva, 0 hiba. Új tesztek: `runner/build.test.mjs`, `runner/presets.test.mjs`, `runner/reliability.test.mjs`.
+- **Következő lépés:** Zoltán telepíti az új installert, és az 1. leckén megnyomja a Build gombot; utána render.
 
 ## Now (2026-12-08, új thumbnail képmodell, DECISIONS 214)
 

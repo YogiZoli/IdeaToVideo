@@ -50,3 +50,29 @@ test("check report: the engine's saved copy when the output is unreadable", () =
   assert.equal(savedCheckReport(out, Date.now() + 60000), null);
   fs.rmSync(out, { recursive: true, force: true });
 });
+
+test("the check runs every moment at once, and only a run that ran out of time again in halves (DECISIONS 215)", async () => {
+  const { checkInHalves, ranOutOfTime } = await import("./gates/build/index.mjs");
+  const late = { ok: false, runtime: { ok: false, findings: [{ code: "check_runtime_failure", severity: "error", message: "Check did not finish within its deadline." }] } };
+  const fine = (batch) => ({ ok: true, layout: { ok: true, findings: batch.map((t) => ({ severity: "warning", time: t })) } });
+  assert.equal(ranOutOfTime(late), true);
+  assert.equal(ranOutOfTime(fine([1])), false);
+
+  const runs = [];
+  const one = await checkInHalves([1, 2, 3, 4, 5], async (b) => (runs.push(b), fine(b)));
+  assert.deepEqual(runs, [[1, 2, 3, 4, 5]]);
+  assert.equal(one.layout.findings.length, 5);
+
+  const seen = [];
+  const progress = [];
+  const split = await checkInHalves([1, 2, 3, 4, 5], async (b) => (seen.push(b), b.length > 2 ? late : fine(b)), (p) => progress.push(p.done));
+  assert.deepEqual(seen, [[1, 2, 3, 4, 5], [1, 2, 3], [1, 2], [3], [4, 5]]);
+  assert.deepEqual(split.layout.findings.map((f) => f.time), [1, 2, 3, 4, 5]);
+  assert.equal(split.ok, true);
+  assert.equal(split.runtime, undefined);
+  assert.deepEqual(progress, [2, 3, 5]);
+
+  // one moment that still runs out of time stays an error the caller reports
+  const stuck = await checkInHalves([7], async () => late);
+  assert.equal(ranOutOfTime(stuck), true);
+});
