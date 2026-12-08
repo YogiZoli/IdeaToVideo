@@ -35,6 +35,8 @@
   // Home's "Make a video": the list opens with the new ONE Video form
   let startNew = $state(false);
   let projectDir = $state<string | null>(null);
+  // a video deleted on Today (DECISIONS 212): Today's video and the Night shift read the list again
+  let deletions = $state(0);
   let notice = $state("");
   let settingsPage = $state<PageId>("identity");
   // a new Settings instance whenever the Identity changes from outside it
@@ -329,15 +331,15 @@
       {#key app.identity.id}
         {#if EDITOR}
           <!-- RecCut's Home: Today's recording, Latest videos, A new recording (DECISIONS 184) -->
-          <TodayVideo {app} {openProject} videos={() => show("projects")} label="Today's recording" />
-          <Home {app} {openProject} videos={() => show("projects")} />
+          {#key deletions}<TodayVideo {app} {openProject} videos={() => show("projects")} label="Today's recording" />{/key}
+          <Home {app} {openProject} videos={() => show("projects")} deleted={() => deletions++} />
           <div class="editorhome"><NewRecording {app} {openProject} /></div>
         {:else}
           <!-- Today (DECISIONS 202): today's video, the latest videos, the Night shift, then a
                single video now and the week batch. The recipe is on Identity, Recipe. -->
-          <TodayVideo {app} {openProject} {openVideoAt} videos={() => show("projects")} {goto} />
-          <Home {app} {openProject} videos={() => show("projects")} />
-          <div id="sec-night"><NightShift {app} {openProject} /></div>
+          {#key deletions}<TodayVideo {app} {openProject} {openVideoAt} videos={() => show("projects")} {goto} />{/key}
+          <Home {app} {openProject} videos={() => show("projects")} deleted={() => deletions++} />
+          {#key deletions}<div id="sec-night"><NightShift {app} {openProject} /></div>{/key}
           <ChannelStudio {app} saved={take} {openProject} {goto} part="today" />
           <p class="editorline" id="sec-reccut">Edit a recording? Open RecCut.</p>
         {/if}

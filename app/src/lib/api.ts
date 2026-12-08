@@ -145,6 +145,8 @@ export const setActiveIdentity = (id: string) => call<RawState>("set_active_iden
 export const duplicateIdentity = (id: string, name: string, copyKeys: boolean) =>
   call<RawState>("duplicate_identity", { id, name, copyKeys }).then(withConfig);
 export const deleteIdentity = (id: string) => call<RawState>("delete_identity", { id }).then(withConfig);
+/** Delete a video: its folder goes to the recycle bin, never for good (DECISIONS 212). */
+export const deleteVideo = (dir: string) => call<void>("delete_video", { dir });
 export const exportIdentity = (id: string, path: string) => call<string>("export_identity", { id, path });
 export const importIdentity = (path: string) => call<RawState>("import_identity", { path }).then(withConfig);
 export const setKey = (name: string, value: string, scope: KeyScope = "app") => call<void>("set_key", { name, value, scope });

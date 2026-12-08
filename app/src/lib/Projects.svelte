@@ -16,6 +16,7 @@
   import { playlistLink } from "./course/course";
   import { LANGUAGES } from "./catalog";
   import { ONE_VIDEO } from "./edition";
+  import { askDeleteVideo } from "./deleteVideo";
   import { setScreen } from "./logger";
   import ErrorBox from "./ErrorBox.svelte";
   import EngineBanner from "./EngineBanner.svelte";
@@ -78,6 +79,16 @@
       error = errorText(e);
     } finally {
       restoring = "";
+    }
+  }
+
+  // to the recycle bin, after one question (DECISIONS 212)
+  async function remove(p: ProjectSummary) {
+    error = "";
+    try {
+      if (await askDeleteVideo(p)) await load();
+    } catch (e) {
+      error = errorText(e);
     }
   }
 
@@ -291,12 +302,13 @@
   {:else if !loading && projects.length}
     <ul class="list">
       {#each projects as p}
-        <li>
+        <li class="row">
           <button type="button" class="item" onclick={() => openProject(p.dir)}>
             <span class="title">{p.title}{#if p.series}<span class="tag">Lesson {p.series.playlistPosition}{p.series.courseTitle ? `, ${p.series.courseTitle}` : ""}</span>{/if}</span>
             <span class="status">{p.status}</span>
             <span class="date">{when(p.createdAt)}</span>
           </button>
+          <button type="button" class="ghost del" title="Move this video to the recycle bin" aria-label={`Delete ${p.title}`} onclick={() => remove(p)}>Delete</button>
         </li>
       {/each}
     </ul>
@@ -316,6 +328,8 @@
   .actions { display: flex; justify-content: flex-end; margin-top: 12px; }
   .list { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
   .item { width: 100%; display: grid; grid-template-columns: 1fr 120px 110px; gap: 12px; text-align: left; padding: 14px 16px; }
+  .row { display: flex; gap: 8px; align-items: stretch; }
+  .del { flex: none; color: var(--muted-foreground); font-size: 13px; }
   .title { font-weight: 600; }
   .status, .date { color: var(--muted-foreground); font-size: 14px; }
   .hint { color: var(--muted-foreground); font-size: 13px; word-break: break-all; }

@@ -73,6 +73,8 @@ const setState = (g, state, mode) => {
 };
 const stillsList = () => (hasStills() ? [1, 2, 3, 4, 5].map((n) => ({ scene: n, at: n * 6 - 0.5, file: `/preview/${n}.png` })) : []);
 const fields = (over = {}) => ({ llm: null, channel: { contentLanguage: "en", audience: "founders", youtubeUrl: null }, narrator: { provider: "elevenlabs", voice: "Zoltan BD" }, brand: { preset: "blue-professional", logo: null }, avatar: { enabled: true }, research: { vidiq: true }, defaults: { scriptTemplate: "ownership", targetLengthMin: 8 }, ...over });
+// Delete a video (DECISIONS 212): the mock's recycle bin
+const deletedVideos = new Set();
 const core = {
   app: q.get("fresh") ? null : { schema: 2, onboarded: true, llm: { provider: "gemini", model: "gemini-3.5-flash" }, projectsDir: null, activeIdentity: "my-identity", defaults: { autopilot: false }, backup: q.get("nobackup") ? {} : { dir: "G:/My Drive", level: 4, auto: true } },
   identities: q.get("fresh") ? [] : [
@@ -198,7 +200,12 @@ const replies = {
   "list-voices": { voices: [{ id: "v1", name: "Zoltan BD", own: true, accent: null, gender: null, previewUrl: null }, { id: "v2", name: "Zoltan EN calm", own: true, accent: "hungarian", gender: "male", previewUrl: null }, ...["Adam", "Alice", "Bella", "Bill", "Brian", "Callum", "Charlie", "Charlotte", "Chris", "Daniel", "Emily", "Eric", "George", "Jessica", "Laura", "Liam", "Lily", "Matilda", "River", "Roger", "Sarah", "Will"].map((n, i) => ({ id: `s${i}`, name: n, own: false, accent: ["american", "british", "australian"][i % 3], gender: i % 2 ? "female" : "male", description: "narration", previewUrl: null }))] },
   "music-estimate": { usd: 0.2, prompt: "calm" },
   "avatar-looks": { own: [{ id: "g1", name: "Zoltan", note: null, image: "/preview/1.png", looks: ["Office, blue shirt", "Studio, black tee", "Outdoor, jacket", "Desk, glasses", "Stage, suit", "Kitchen, casual", "Podcast", "Green screen"].map((n, i) => ({ id: `l${i}`, name: n, image: `/preview/${(i % 5) + 1}.png`, video: "x", engines: i === 2 ? ["avatar_iv", "avatar_v"] : ["avatar_iii", "avatar_iv"] })) }, { id: "g2", name: "Zoltan 2025", note: null, image: null, looks: [{ id: "m1", name: "Webinar", image: null }] }, { id: "g3", name: "Anna (client)", note: "training", image: null, looks: [] }], stock: ["Abigail", "Brandon", "Chen", "Daisy", "Elias", "Fatima", "Gabriel", "Hana", "Ivan", "Julia", "Kofi", "Lena", "Marco", "Nina", "Omar"].map((n, i) => ({ id: `st${i}`, name: `${n} ${["Office", "Casual", "Studio"][i % 3]}`, image: null })) },
-  "avatar-plan": { segments: [{ name: "open", label: "Opening", start: 0, duration: 5.2 }, { name: "close", label: "Closing", start: 120, duration: 7.4 }], current: null, estimate: { low: 1.2, high: 2.5 }, estimates: { avatar_iii: { low: 0.13, high: 0.21 }, avatar_iv: { low: 0.49, high: 1.02 }, avatar_v: { low: 0.49, high: 1.02, guess: true } }, account: { remaining: 23.5, currency: "usd" } },
+  "avatar-plan": { segments: [{ name: "open", label: "Opening", start: 0, duration: 5.2 }, { name: "call-middle", label: "Comment call COURSE (middle)", start: 64, duration: 6.1, slot: "middle", keyword: "COURSE" }, { name: "close", label: "Closing", start: 120, duration: 2.9 }], current: null,
+    // part 7 (DECISIONS 212): the recipe look the HeyGen list leaves out, the ready call clips, a clip to cut free
+    recipeLook: { lookId: "old-look", name: "Zoltan Gero (Eye Contact Correction)", engine: "avatar_iii" },
+    clips: [{ slot: "start", keyword: "GUIDE", segmentId: "s1", name: "GUIDE", file: "segments/start.mp4", seconds: 16.5, start: 33.2 }, { slot: "end", keyword: "TRIGGER", segmentId: "s3", name: "TRIGGER", file: "segments/end.mp4", seconds: 17.8, start: 647.4 }],
+    library: [{ id: "s1", keyword: "GUIDE", name: "GUIDE", seconds: 16.5, source: "heygen", file: "x" }, { id: "s4", keyword: "GUIDE", name: "GUIDE, my camera", seconds: 9.8, source: "upload", file: "x" }, { id: "s3", keyword: "TRIGGER", name: "TRIGGER", seconds: 17.8, source: "heygen-import", file: "x" }],
+    trimmable: q.get("trim") ? [{ name: "close", label: "Closing", from: 41.4, to: 2.9 }] : [], estimate: { low: 1.2, high: 2.5 }, estimates: { avatar_iii: { low: 0.13, high: 0.21 }, avatar_iv: { low: 0.49, high: 1.02 }, avatar_v: { low: 0.49, high: 1.02, guess: true } }, account: { remaining: 23.5, currency: "usd" } },
   "youtube-texts": { titles: ["Turn viewers into subscribers with one question", "The one question that grows your channel", "Stop asking for subs: do this instead"], title: "", summary: "You learn why asking for a subscription fails, and the one-word question that turns viewers into subscribers.", description: "You learn why asking for a subscription fails.\n\nGUIDE: the one-page checklist\n\n0:00 Intro\n0:35 The mistake\n", tags: ["youtube growth", "get subscribers", "call to action"] },
   "build-video": { scenes: 1, seconds: 5, stills: [] },
   "validate-config": { errors: [] },
@@ -286,6 +293,7 @@ window.__TAURI_INTERNALS__ = {
         core.identities = core.identities.filter((i) => i.id !== args.id);
         core.app.activeIdentity = core.identities[0].id;
         return state();
+      case "delete_video": deletedVideos.add(args.dir); return null;
       case "export_identity": return args.path;
       case "import_identity": addIdentity({ ...fields(), name: "Imported" }); return state();
       case "set_key": core.keys.add(`${args.name}@${args.scope === "app" ? "app" : active().id}`); return null;
@@ -315,7 +323,7 @@ window.__TAURI_INTERNALS__ = {
       case "plugin:dialog|save": return args?.options?.defaultPath ? `C:/Downloads/${args.options.defaultPath}` : "C:/Downloads/x.identity.zip";
       case "plugin:dialog|ask": return true;
       // ask() goes through "message" in the dialog plugin 2.x: confirm it.
-      case "plugin:dialog|message": return "Yes";
+      case "plugin:dialog|message": return args?.buttons?.OkCancelCustom?.[0] ?? "Yes"; // the OK button's own label, as the real dialog answers
       case "run_runner":
         if (typeof args.request.projectDir !== "undefined" && typeof args.request.projectDir !== "string") throw "projectDir must be a string";
         if (args.command in LONG) await longJob(args.command, args.request);
@@ -356,7 +364,7 @@ window.__TAURI_INTERNALS__ = {
         if (args.command === "build-video") { project.gates.review = { state: "pending" }; }
         if (args.command === "render-video") { video = { file: "/preview/motion.mp4", seconds: 128, renderSeconds: 417, chapters: "0:00 Intro", srt: "x.srt", publishFile: "x.publish.json", comments: "GUIDE", youtube: null }; return video; }
         // ?zg=1: the ZG C2C case, two GoHighLevel playlists of 11 prepared videos, no script yet
-        if (args.command === "list-projects" && q.get("zg") && !freshIds.has(active()?.id)) return { projects: ZG.flatMap((pl, k) => pl.lessons.map((t, i) => ({ id: `zg${k}-${i}`, title: t, status: "Idea", dir: `${args.request.projectsDir}/zg${k}-${i}`, createdAt: `2026-11-07T1${k}:00:00Z`, ...zgState(k, i), series: ZG_SERIES(k, i) }))) };
+        if (args.command === "list-projects" && q.get("zg") && !freshIds.has(active()?.id)) return { projects: ZG.flatMap((pl, k) => pl.lessons.map((t, i) => ({ id: `zg${k}-${i}`, title: t, status: "Idea", dir: `${args.request.projectsDir}/zg${k}-${i}`, createdAt: `2026-11-07T1${k}:00:00Z`, ...zgState(k, i), series: ZG_SERIES(k, i) }))).filter((p) => !deletedVideos.has(p.dir)) };
         // the Script tab's Languages part: one language, nothing to translate
         if (args.command === "languages-state") return { languages: { source: "en", voice: "en", captions: "en", screen: "en" }, labels: { en: "English" }, need: [], units: [], translations: {}, voiceProblem: null, speakers: "", checkedOn: "2026-11-19", format: "long" };
         // the Playlist pages' guide and Today's next step (DECISIONS 203)
@@ -370,7 +378,7 @@ window.__TAURI_INTERNALS__ = {
         if (args.command === "list-projects" && freshIds.has(active()?.id)) return { projects: [] };
         if (args.command === "channel-state" && freshIds.has(active()?.id)) return { ...replies["channel-state"], saved: recipeSet.has(active()?.id), queue: [] };
         if (args.command === "recipe-save" && freshIds.has(active()?.id)) recipeSet.add(active()?.id);
-        if (args.command === "list-projects") return { projects: [{ id: "p", title: `Test of ${active()?.name}`, status: "Scened", dir: `${args.request.projectsDir}/test`, createdAt: "2026", gates: project.gates, series: courseHere ? SERIES : null }] };
+        if (args.command === "list-projects") return { projects: [{ id: "p", title: `Test of ${active()?.name}`, status: "Scened", dir: `${args.request.projectsDir}/test`, createdAt: "2026", gates: project.gates, series: courseHere ? SERIES : null }].filter((p) => !deletedVideos.has(p.dir)) };
         if (args.command === "course-preview") { if (/"schema_version":\s*"2/.test(args.request.text ?? "")) throw "This Course Content Structure is version 2.0. This app reads version 1 only. Update IdeaToVideo, then import it again."; return coursePreview(); }
         if (args.command === "course-list") { if (!courseHere) return { courses: [] }; const p = await coursePreview(); return { courses: [{ slug: p.course.slug, title: p.course.title, playlist: p.playlist, importedAt: "2026-10-11", hasFile: true, lessons: p.lessons.map((l, i) => ({ id: l.id, position: l.position, title: l.title, dir: i === 2 ? null : `${args.request.projectsDir}/test`, videoTitle: l.title, status: i === 2 ? null : ["Rendered", "Scened", null, "Idea"][i] })) }] }; }
         if (args.command === "course-import") { const p = await coursePreview(); const again = courseHere; courseHere = true; return { course: p.course, playlist: p.playlist, again, created: again ? 0 : 4, updated: again ? 1 : 0, unchanged: again ? 3 : 0, gone: [], warnings: [], file: "C:/P/_courses/x.json", lessons: p.lessons.map((l, i) => ({ id: l.id, position: l.position, title: l.title, dir: "x", action: again ? (i === 0 ? "updated" : "unchanged") : "created", updated: again && i === 0 ? ["keyword", "CTA"] : [], kept: again && i === 0 ? ["YouTube title", "hook"] : [], scriptKept: again && i === 0 })) }; }

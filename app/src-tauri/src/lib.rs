@@ -18,6 +18,7 @@ mod jobs;
 mod keys;
 mod log;
 mod runner;
+mod trash;
 mod tray;
 
 use std::path::{Path, PathBuf};
@@ -589,6 +590,18 @@ fn delete_identity(app: AppHandle, id: String) -> Result<Value, String> {
         }
     }
     app_state(app)
+}
+
+/// Delete a video (DECISIONS 212): its folder goes to the recycle bin, never deleted for good.
+/// The window asks once first. Refused while a job works on it.
+#[tauri::command(async)]
+fn delete_video(app: AppHandle, dir: String) -> Result<(), String> {
+    let cfg = load_app_config(&app)?;
+    let root = projects_dir(&app, cfg.as_ref())?;
+    let busy = app.state::<Core>().jobs.busy_projects();
+    let p = trash::delete_video_with(&dir, &root, &busy, trash::to_trash)?;
+    note(&app, "info", "video_deleted", json!({ "folder": p.file_name().map(|f| f.to_string_lossy().into_owned()) }));
+    Ok(())
 }
 
 /// "Export Identity": a zip without keys, for another computer or user.
@@ -1199,6 +1212,7 @@ pub fn run() {
             set_active_identity,
             duplicate_identity,
             delete_identity,
+            delete_video,
             export_identity,
             import_identity,
             set_key,

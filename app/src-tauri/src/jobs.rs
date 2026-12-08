@@ -253,6 +253,12 @@ impl Jobs {
     }
 
     /// Identities with running or waiting work (their folder must not be renamed).
+    /// The ONE Video folders a job works on or waits for (Delete a video refuses them).
+    pub fn busy_projects(&self) -> Vec<String> {
+        let s = self.state.lock().unwrap_or_else(|e| e.into_inner());
+        s.jobs.iter().filter_map(|j| j.info.project.clone()).collect()
+    }
+
     pub fn busy_identities(&self) -> HashSet<String> {
         let s = self.state.lock().unwrap_or_else(|e| e.into_inner());
         s.jobs.iter().filter_map(|j| j.info.identity.clone()).collect()
