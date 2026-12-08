@@ -34,6 +34,15 @@ const SHOTMAP = { warning: null, summary: { shots: 4, broll: 1, hero: 1, overrid
   { id: "S2@7.8", n: 3, start: 7.8, seconds: 2.4, said: "40 percent of their staff.", kind: "graphic", block: "Counting number", override: false, call: false, camera: "The channel's move", transition: "The channel's change", hero: false, source: null, license: null, paid: null, entrances: [], flow: null, camera: "Still", transition: "Cut, inside a sentence", override: true, entrances: [{ text: "40", word: "40", at: 7.8, how: "shot" }, { text: "of staff", word: "of", at: 9.1, how: "block" }] },
   { id: "S3@10.2", n: 4, start: 10.2, seconds: 5, said: "An old steam engine crossed the valley at dawn.", kind: "broll", block: "Rising words", override: false, call: false, camera: "The channel's move", transition: "The channel's change", hero: false, source: null, license: null, paid: null, entrances: [], flow: null, hero: true, kind: "broll", source: "Free still, moved in 2.5D", license: "Public Domain", camera: "2.5D push-in", flow: { on: true, prompt: "A clear view of old steam engine crossed valley dawn, one continuous shot, one slow camera move, soft natural light, no text, no logos. 16:9, 5 seconds.", seconds: 5, clip: null, name: null, short: false } },
 ] };
+if (q.get("short")) project.recipe = { ...(project.recipe ?? { engine: "script", preset: "motion-frames" }), format: "short", shortSeconds: 30 };
+// The Instagram block of the test video (DECISIONS 214): the real texts (runner/instagram/text.mjs).
+// ?short=1 a Short, else the quiet line; after "Write it with AI" a fixed AI answer.
+async function mockInstagram(used) {
+  const I = await import("/instagram-text.mjs");
+  const ctx = { goal: used, ...I.keywordFor(used), language: "en", title: project.title, firstSentence: { start: 0, end: 2.6 }, seconds: video.seconds, bytes: 40e6, width: q.get("short") ? 1080 : 1920, height: q.get("short") ? 1920 : 1080, ai: { avatar: !!q.get("avatar"), voice: true }, file: "video-20261208-1200.mp4" };
+  const parts = window.__igAi ? { hook: "You pay for five tools. GoHighLevel is one.", lines: ["What it replaces, in plain words.", "Who it is for, and who should skip it.", "Where to start on day one."], callLine: used?.keyword ? `Comment ${I.keywordFor(used).keyword} and I'll send you ${I.offerOf(used, I.keywordFor(used).keyword)}.` : null, hashtags: ["#gohighlevel", "#crm", "#smallbusiness", "#marketingautomation", "#agency"], coverWords: "Five tools, one bill", dmIntro: null } : I.ruleParts({ title: project.title, summary: "What GoHighLevel does for a small business. Who it is for. Where to start.", tags: ["gohighlevel", "crm", "small business", "marketing automation"], firstSentence: "You pay for five tools that GoHighLevel replaces." });
+  return q.get("short") ? { ...I.composeInstagram(parts, { ...ctx, written: window.__igAi ? "ai" : "rules" }), aiTried: !!window.__igAi || !!q.get("noai"), textFile: "C:/P/out/video-20261208-1200.instagram.txt" } : I.longView();
+}
 const RECORDED = q.get("recorded");
 if (RECORDED) project.recipe = { engine: "recorded", preset: RECORDED, voice: { provider: "recording", voice: "own" }, avatar: { on: false, lookId: null }, music: { on: false, source: "synth", mood: "calm" }, broll: { on: true }, recorded: { cutout: true, smoothCursor: true }, targetLengthMin: 8 };
 const hasStills = () => ORDER.indexOf("review") < stage || project.gates.review.state !== "todo";
@@ -338,6 +347,14 @@ window.__TAURI_INTERNALS__ = {
           { id: "internet", label: "Internet", state: "ok" },
         ] };
         if (args.command === "error-details") return { file: "C:/Users/me/AppData/Local/app.ideatovideo.desktop/logs/errors.log", entry: { at: "2026-11-03T20:00:00Z", command: "render-video", message: "A sentence.", raw: "ENOSPC: no space left", stack: "Error: ENOSPC" } };
+        if (args.command === "instagram-make") { window.__igAi = true; const T = await import("/goal-text.mjs"); const used = window.__videoGoal ?? (window.__goals ?? {})[active()?.id ?? "none"] ?? null; video.instagram = await mockInstagram(used); return { instagram: video.instagram }; }
+        if (args.command === "instagram-settings" || args.command === "instagram-settings-save") {
+          const I = await import("/instagram-text.mjs");
+          window.__igSettings = window.__igSettings ?? {};
+          const id = active()?.id ?? "none";
+          if (args.command === "instagram-settings-save") window.__igSettings[id] = I.cleanSettings(args.request.settings);
+          return { settings: window.__igSettings[id] ?? I.cleanSettings({}), accountTypes: I.ACCOUNT_TYPES, creatorLine: I.CREATOR_LINE };
+        }
         if (args.command === "project-note" || args.command === "script-offline" || args.command === "research-offline") return {};
         // the video's goal and, once rendered, its YouTube texts with the goal on line one (DECISIONS 207)
         if (args.command === "load-project") {
@@ -348,6 +365,9 @@ window.__TAURI_INTERNALS__ = {
           if (video) {
             const summary = `In this video: ${project.title}.`;
             video.youtube = { titles: [project.title], title: project.title, summary, description: [...T.descriptionLines(used, { youtubeUrl: active()?.channel?.youtubeUrl ?? null }), summary, "", video.chapters].join("\n"), tags: ["gohighlevel"], pinnedComment: T.pinnedComment(used, { youtubeUrl: active()?.channel?.youtubeUrl ?? null }) };
+            // ?short=1: a Short, so the Instagram block; else the quiet line (DECISIONS 214). ?avatar=1: an AI avatar.
+            video.instagram = await mockInstagram(used);
+            video.aiAvatar = !!q.get("avatar");
           }
           window.__goalOfVideo = goal;
         }

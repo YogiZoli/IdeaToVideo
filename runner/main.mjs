@@ -42,6 +42,7 @@ import { writeExtras } from "./gates/render/export.mjs";
 import { sendCard } from "./publishing.mjs";
 import { loadGoal, saveGoal, clearGoal, migrateGoal, goalForVideo, goalCalls, videoGoal, suggestions as goalSuggestions, kindsForUi, goalPreview, identityChannel, normalizeGoal as normalizeGoalInput } from "./goal/index.mjs";
 import { youtubeTexts, makePackaging, savePackaging, loadPackaging } from "./gates/render/youtube.mjs";
+import * as instagram from "./instagram/index.mjs";
 import { isLightLook, libraryDir, baseTheme, callColor } from "./gates/build/assemble.mjs";
 import { loadCard, saveCard, cardTheme, cardFamilies, contrastReport, normalizeCard } from "./brand/card.mjs";
 import { fontsIndex, familyNames, categories } from "./brand/fonts.mjs";
@@ -452,6 +453,16 @@ function latestVideo(projectDir, identityDir = null) {
     calls,
     syntheticMedia,
     youtube: youtubeTexts(projectDir, file, identityDir),
+    // the Instagram Trial Reel texts of a Short, or the quiet line of a 16:9 video (DECISIONS 214)
+    instagram: (() => {
+      try {
+        return instagram.instagramView(projectDir, file, identityDir);
+      } catch {
+        return null;
+      }
+    })(),
+    // YouTube's "altered or synthetic content": an AI avatar counts (one quiet line)
+    aiAvatar: loadProject(projectDir).gates?.avatar?.state === "approved",
   };
 }
 
@@ -816,6 +827,22 @@ const commands = {
     }
   },
   // A ONE Video's own goal (the Script tab): an object sets it, null goes back to the Identity's.
+  // The Instagram Trial Reel texts of a Short (DECISIONS 214): with the AI, else by rule. Only
+  // text: nothing is posted and nothing is sent to any tool.
+  "instagram-make": async ({ projectDir, identityDir, file = null, llm = null }) => {
+    const video = file ?? latestVideo(projectDir, identityDir)?.file;
+    if (!video) throw new Error("Render the video first.");
+    if (llm) appendLog(projectDir, `instagram: with ${llm.provider}/${llm.model || "default model"}`);
+    const r = await instagram.makeInstagram({ llm: llm ? { provider: llm.provider, model: llm.model, effort: llm.effort ?? null, apiKey: key(), onProgress: (p) => emit({ event: "progress", ...p }) } : null, projectDir, videoFile: video, identityDir });
+    appendLog(projectDir, `instagram: ${r.format === "short" ? `written by ${r.written}${r.note ? `, ${r.note}` : ""}` : "16:9, no Instagram texts"}`);
+    return { instagram: r };
+  },
+  // The Identity's Instagram handle and account type (Identity, Goal).
+  "instagram-settings": async ({ identityDir }) => instagram.settingsView(identityDir),
+  "instagram-settings-save": async ({ identityDir, settings }) => {
+    instagram.saveSettings(identityDir, settings ?? {});
+    return instagram.settingsView(identityDir);
+  },
   "goal-video-save": async ({ projectDir, identityDir, goal = null }) => {
     saveProject(projectDir, videoGoal(loadProject(projectDir), goal));
     appendLog(projectDir, goal ? "goal: this video has its own goal" : "goal: this video uses its Identity's goal");

@@ -25,9 +25,11 @@
   import type { Series } from "./course/course";
   import { playlistLink } from "./course/course";
   import UploadTick from "./course/UploadTick.svelte";
+  import InstagramBlock from "./InstagramBlock.svelte";
+  import type { Instagram } from "./api";
 
   type Youtube = { titles: string[]; title: string; summary: string; description: string; tags: string[]; pinnedComment?: string | null };
-  type Video = { file: string; seconds?: number; renderSeconds?: number; srt?: string | null; chapters?: string | null; chaptersNote?: string | null; extrasError?: string; cardFile?: string | null; comments?: string | null; youtube?: Youtube | null; syntheticMedia?: boolean };
+  type Video = { file: string; seconds?: number; renderSeconds?: number; srt?: string | null; chapters?: string | null; chaptersNote?: string | null; extrasError?: string; cardFile?: string | null; comments?: string | null; youtube?: Youtube | null; syntheticMedia?: boolean; instagram?: Instagram | null; aiAvatar?: boolean };
 
   let {
     app,
@@ -42,7 +44,7 @@
     openPage,
     openThumbnail,
     thumbnailChosen = false,
-  }: { app: AppState; dir: string; title: string; reviewApproved: boolean; latest: Video | null; series?: Series | null; renderError?: string; render: (quality: string) => void; goto: (t: TabId) => void; openPage?: (page: "pdt") => void; openThumbnail?: (dir: string) => void; thumbnailChosen?: boolean } = $props();
+  }: { app: AppState; dir: string; title: string; reviewApproved: boolean; latest: Video | null; series?: Series | null; renderError?: string; render: (quality: string) => void; goto: (t: TabId) => void; openPage?: (page: string) => void; openThumbnail?: (dir: string) => void; thumbnailChosen?: boolean } = $props();
 
   const rendering = $derived(!!running(dir, ["render-video"]));
   const video = $derived(latest);
@@ -188,6 +190,7 @@
             Upload the lessons in order, lesson 1 first, and add each one to the playlist at its position.</p>
         {/if}
         {#if video.syntheticMedia}<p class="synthetic">This video has AI-made B-roll clips. In the upload form, under "Altered or synthetic content", answer <b>Yes</b> if a clip looks real (a real-looking person, place or event). It is also noted in the publishing card.</p>{/if}
+        {#if video.aiAvatar}<p class="hint">YouTube asks you to mark realistic altered or synthetic content when you upload. An AI avatar counts: answer Yes under "Altered or synthetic content".</p>{/if}
         {#if !yt}
           <p class="hint">No packaging yet: make the title, summary and tags on the Script tab, then the texts appear here.</p>
         {:else}
@@ -210,6 +213,9 @@
           <p class="tags">{yt.tags.join(", ")}</p>
         {/if}
       </div>
+
+      <!-- a Short is also an Instagram Trial Reel; a 16:9 video gets one quiet line (DECISIONS 214) -->
+      <InstagramBlock {app} {dir} file={video.file} instagram={video.instagram ?? null} {openPage} />
 
       <details class="block">
         <summary class="label">Files</summary>

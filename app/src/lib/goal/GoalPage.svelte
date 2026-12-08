@@ -5,8 +5,8 @@
   // Channel wizard's links, the old Landing page fields, a comment call's offer), and shows how a
   // video says it while you type.
   import { onMount } from "svelte";
-  import type { AppState, Goal, GoalState, GoalPreview } from "../api";
-  import { goalState, saveGoal, previewGoal, errorText } from "../api";
+  import type { AppState, Goal, GoalState, GoalPreview, InstagramSettingsView, InstagramSettings } from "../api";
+  import { goalState, saveGoal, previewGoal, errorText, instagramSettings, saveInstagramSettings } from "../api";
   import { log } from "../logger";
   import ErrorBox from "../ErrorBox.svelte";
   import GoalForm from "./GoalForm.svelte";
@@ -35,6 +35,32 @@
     }
   }
   onMount(load);
+
+  // Instagram (DECISIONS 214): the handle and the account type. The keyword and the DM come from
+  // the goal above, never from a second place.
+  let ig = $state<InstagramSettingsView | null>(null);
+  let igDraft = $state<InstagramSettings>({ handle: null, accountType: "creator" });
+  let igMessage = $state("");
+  let igError = $state("");
+  onMount(async () => {
+    try {
+      ig = await instagramSettings();
+      igDraft = { ...ig.settings };
+    } catch (e) {
+      igError = errorText(e);
+    }
+  });
+  async function saveIg() {
+    igError = "";
+    try {
+      ig = await saveInstagramSettings($state.snapshot(igDraft) as InstagramSettings);
+      igDraft = { ...ig.settings };
+      igMessage = "Saved.";
+      log("choice_changed", { field: "Instagram account type", value: igDraft.accountType });
+    } catch (e) {
+      igError = errorText(e);
+    }
+  }
 
   // the preview follows the fields, a moment after the last key
   let timer: ReturnType<typeof setTimeout> | undefined;
@@ -120,7 +146,30 @@
   {/if}
 </section>
 
+<section class="card" id="sec-instagram">
+  <h2>Instagram</h2>
+  <p class="hint">Every Short is also an Instagram Trial Reel. Its caption asks for the goal's keyword, and your comment to DM tool sends the goal's link. The app only prepares the text: it never posts and never logs in.</p>
+  {#if ig}
+    <p class="rec">{ig.creatorLine}</p>
+    <div class="igrow">
+      <label>Instagram handle <input type="text" placeholder="yourname" value={igDraft.handle ?? ""} oninput={(e) => (igDraft.handle = (e.currentTarget as HTMLInputElement).value)} /></label>
+      <label>Account type
+        <select bind:value={igDraft.accountType}>
+          {#each ig.accountTypes as a (a.id)}<option value={a.id}>{a.label}</option>{/each}
+        </select>
+      </label>
+      <button type="button" onclick={saveIg}>Save</button>
+    </div>
+    {#if igDraft.accountType === "personal"}<p class="hint">A personal account has no Trial Reels and no comment to DM tools. Switch to Creator in the Instagram app, under Settings, Account type and tools.</p>{/if}
+    {#if igMessage}<p class="ok">{igMessage}</p>{/if}
+  {/if}
+  {#if igError}<ErrorBox message={igError} context={{ step: "instagram settings" }} />{/if}
+</section>
+
 <style>
+  .rec { font-size: 13px; margin: 6px 0 10px; font-weight: 600; }
+  .igrow { display: flex; flex-wrap: wrap; gap: 10px; align-items: flex-end; }
+  .igrow label { display: grid; gap: 4px; font-size: 13px; }
   .suggest { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 8px 0 14px; }
   .row { display: flex; gap: 8px; margin-top: 14px; }
   .ok { color: var(--primary); font-size: 13px; margin: 10px 0 0; }

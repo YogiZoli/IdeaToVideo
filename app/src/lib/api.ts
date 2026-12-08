@@ -308,6 +308,35 @@ export const saveGoal = (goal: Goal | null) => runner<GoalState>("goal-save", { 
 export const previewGoal = (goal: Goal | null) => runner<{ preview: GoalPreview | null; error: string | null }>("goal-preview", { goal });
 export const saveVideoGoal = (projectDir: string, goal: Goal | null) => runner<{ goal: VideoGoalState | null }>("goal-video-save", { projectDir, goal });
 
+// The Instagram Trial Reel texts of a Short (runner/instagram/, DECISIONS 214). Text only: the app
+// never posts to Instagram and never sends anything to a comment to DM tool.
+export type InstagramBotField = { field: "keyword" | "link" | "dm_text" | "offer_name"; value: string };
+export type InstagramShort = {
+  format: "short";
+  written: "ai" | "rules";
+  caption: string;
+  aboveFold: string;
+  hashtags: string[];
+  keyword: string | null;
+  keywordSuggested: boolean;
+  dmText: string | null;
+  botFields: InstagramBotField[];
+  cover: { second: number; words: string } | null;
+  ai: { avatar: boolean; voice: boolean };
+  checklist: string[];
+  warnings: string[];
+  goal: { kind: GoalKind; name: string | null; url: string | null } | null;
+  textFile?: string;
+  aiTried?: boolean;
+  note?: string | null;
+};
+export type Instagram = InstagramShort | { format: "long"; note: string };
+export type InstagramSettings = { handle: string | null; accountType: "creator" | "business" | "personal" };
+export type InstagramSettingsView = { settings: InstagramSettings; accountTypes: { id: InstagramSettings["accountType"]; label: string }[]; creatorLine: string };
+export const makeInstagram = (projectDir: string, file: string, llm: StepLlm) => runner<{ instagram: Instagram }>("instagram-make", { projectDir, file, llm });
+export const instagramSettings = () => runner<InstagramSettingsView>("instagram-settings", {});
+export const saveInstagramSettings = (settings: InstagramSettings) => runner<InstagramSettingsView>("instagram-settings-save", { settings });
+
 // The Identity's own footage (runner/footage/library.mjs).
 export type FootageClip = { id: string; file: string; name: string; description: string; seconds: number; shots: number[]; stills: string[]; source: string; used: { project: string; start: number; end: number }[]; createdAt: string; generated?: GeneratedInfo };
 /** A clip AI made (runner/broll, AI B-roll). */

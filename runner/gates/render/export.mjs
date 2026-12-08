@@ -6,12 +6,14 @@
 //   out/video-<stamp>.srt           upload it in YouTube Studio as subtitles
 //   out/video-<stamp>.chapters.txt  paste it into the video description
 //   out/video-<stamp>.card.json  and .comments.txt (publish.mjs)
+//   out/video-<stamp>.instagram.txt  and .json, a Short only (instagram/, DECISIONS 214)
 
 import fs from "node:fs";
 import path from "node:path";
 import { closesSentence } from "../../timing/sentences.mjs";
 import { sentenceSections } from "../scenes/index.mjs";
 import { writeCard } from "./publish.mjs";
+import { writeRuleInstagram } from "../../instagram/index.mjs";
 
 export const MAX_LINE = 42; // characters per caption line (a common broadcast limit)
 export const MAX_CUE_SECONDS = 5;
@@ -121,5 +123,13 @@ export function writeExtras(projectDir, videoFile, { language = "en", total, app
   const ch = chapters(sentences, sentenceSections(md, sentences), total ?? sentences[sentences.length - 1]?.end ?? 0, language);
   fs.writeFileSync(`${base}.chapters.txt`, ch.text + "\n");
   const pub = writeCard(projectDir, videoFile, { language, total, chapters: ch.chapters, chaptersText: ch.text, appVersion, project, syntheticMedia, identityDir });
-  return { srt: `${base}.srt`, chaptersFile: `${base}.chapters.txt`, chapters: ch.text, chaptersNote: ch.note, syntheticMedia: !!syntheticMedia, ...pub };
+  // a Short's Instagram Trial Reel texts, by rule (the AI's words come on the Your video tab);
+  // a problem here never loses the card
+  let instagramFile = null;
+  try {
+    instagramFile = writeRuleInstagram(projectDir, videoFile, identityDir)?.textFile ?? null;
+  } catch {
+    instagramFile = null;
+  }
+  return { instagramFile, srt: `${base}.srt`, chaptersFile: `${base}.chapters.txt`, chapters: ch.text, chaptersNote: ch.note, syntheticMedia: !!syntheticMedia, ...pub };
 }

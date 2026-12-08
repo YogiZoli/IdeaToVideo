@@ -48,6 +48,8 @@ fs.copyFileSync(path.join(here, "..", "..", "runner", "channelwizard", "kit.mjs"
 // The Identity's goal (DECISIONS 207): the real texts (description lines, pinned comment), in the browser.
 fs.copyFileSync(path.join(here, "..", "..", "runner", "cta", "catalog.mjs"), path.join(out, "cta-catalog.mjs"));
 fs.writeFileSync(path.join(out, "goal-text.mjs"), fs.readFileSync(path.join(here, "..", "..", "runner", "goal", "text.mjs"), "utf8").replace("../cta/catalog.mjs", "./cta-catalog.mjs"));
+// The Instagram Trial Reel texts of a Short (DECISIONS 214): the real caption, DM and Bot Fields.
+fs.writeFileSync(path.join(out, "instagram-text.mjs"), fs.readFileSync(path.join(here, "..", "..", "runner", "instagram", "text.mjs"), "utf8").replace("../goal/text.mjs", "./goal-text.mjs").replace("../cta/catalog.mjs", "./cta-catalog.mjs"));
 const index = path.join(out, "index.html");
 fs.writeFileSync(index, fs.readFileSync(index, "utf8").replace("<head>", `<head><script src="/mock.js?v=${Date.now()}"></script>`));
 // The Brand wizard's data, as the runner gives it, with the fonts served

@@ -37,6 +37,7 @@ const MAIN_EXPORTS: TransferRow[] = [
   { what: "Send to your publishing app", files: "over the internet", where: "A video's Your video step; or Publishing, PDT Connection", page: "pdt" },
   { what: "The thumbnail", files: "inside the Publishing Card", where: "Publishing, Thumbnail", page: "thumbnail" },
   { what: "The YouTube texts", files: "copied", where: "A video's Your video step" },
+  { what: "The Instagram Trial Reel texts of a Short", files: ".instagram.txt next to the video, or copied", where: "A Short's Your video step, Instagram" },
   { what: "Evergreen Traffic Card", files: ".md", where: "Identity, YouTube Channel, the wizard's Download as .md", page: "channel" },
   { what: "The channel kit's texts", files: "copied", where: "Identity, YouTube Channel, the wizard", page: "channel" },
   { what: "A course or playlist", files: ".json", where: "Playlist, Create Playlist File; or ONE Video, Course or playlist filter", page: "courses" },
