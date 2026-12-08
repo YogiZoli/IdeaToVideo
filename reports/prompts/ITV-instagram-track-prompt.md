@@ -15,11 +15,13 @@ Instagram is a fast test track, not the direction: the app stays faceless YouTub
 ## What to build
 
 1. **An Instagram block on the Publishing Card of every 9:16 video**, with a Copy button for each part:
-   - the caption: one hook line, two to four short lines, the call "Comment KEYWORD and I'll send you ..." in my words, and at most 5 hashtags that fit the topic;
+   - the caption: one hook line, two to four short lines, the call "Comment KEYWORD and I'll send you ..." in my words, and at most 5 hashtags that fit the topic. **When the goal is an affiliate link, the caption starts with the affiliate line** (`AFFILIATE_LINE` in `runner/goal/text.mjs`, in the content language), before the hook, so it is visible above Instagram's "more" cut: the affiliate programs ask for exactly this place;
    - the comment keyword, taken from the Identity's goal (or the video's own goal); when the goal has none, suggest one short word and say it is a suggestion;
-   - the DM text: the message the comment to DM automation sends, with the goal's name and link, plain text that pastes into any tool;
+   - the DM text: the message the comment to DM automation sends, with the goal's name and link, plain text that pastes into any tool (the affiliate line in it too, when the goal is one);
+   - **a "ManyChat Bot Fields" block**: one row per field with its own Copy button, so a ManyChat template's fields fill in one minute: `keyword`, `link`, `dm_text`, `offer_name`. Name the block for ManyChat but keep the values plain, so they paste into GoHighLevel or any other tool too;
    - a cover suggestion (which second of the video, and the words on it);
-   - a short checklist "Post it as a Trial Reel": upload the same MP4, turn on Trial, paste the caption, set the keyword automation once in your comment to DM tool (ManyChat or GoHighLevel, for example).
+   - a short checklist "Post it as a Trial Reel": upload the same MP4, turn on Trial, paste the caption, turn on Instagram's AI label when the video has an AI avatar or AI voice (a label, not a ban), set the keyword automation once in your comment to DM tool (ManyChat or GoHighLevel, for example).
+   **The AI label reminder** is also one quiet line on the YouTube part of the card: YouTube asks creators to mark realistic altered or synthetic content when they upload, and an AI avatar counts. One sentence, no blocking.
    It is written in the Identity's content language through `chat()`, with a rule made fallback when no AI answers, like the rest of the card. It is saved next to the card (for example `video-<stamp>.instagram.txt`) and listed in Import & Export.
 2. **The same 9:16 master.** The Short's MP4 is the Reel; nothing is rendered again. Check what Instagram needs (length limit, the safe zones at the top and bottom of a Reel, file size) with a web search, and add one plain warning line on the card when the video breaks one of them. Do not change the render for it.
 3. **A 16:9 video gets no Instagram block,** only one quiet line: "Instagram takes 9:16 videos. Make a Short of this topic for Instagram."
@@ -30,12 +32,12 @@ Instagram is a fast test track, not the direction: the app stays faceless YouTub
 ## Rules while building
 
 - Reuse what exists: the goal, the card, the comment calls, `chat()`. `lib/api.ts` stays the only door to the core; a new runner command goes into `COMMANDS` in `runner.rs` too. Every user facing text plain, short, English.
-- Tests: the caption with and without a goal keyword, at most 5 hashtags, the caption length limit, the rule made fallback with no AI, a 16:9 video gets only the quiet line, the file in Import & Export. `npm test` from the repo root, `npm run check` from `app/`, `cargo test` from `app/src-tauri/` if Rust changed.
+- Tests: the caption with and without a goal keyword, an affiliate goal puts the affiliate line first in the caption and in the DM, the Bot Fields block has its four fields, at most 5 hashtags, the caption length limit, the rule made fallback with no AI, a 16:9 video gets only the quiet line, the file in Import & Export. `npm test` from the repo root, `npm run check` from `app/`, `cargo test` from `app/src-tauri/` if Rust changed.
 - Check it in `scripts/ui-mock/` in the built in browser: a ZG C2C Short with the goal's keyword, the Copy buttons, a 16:9 lesson with the quiet line, an Identity with no goal.
 - Build the Windows installer at the end from your worktree (`npm ci` then `npm run tauri -- build --bundles nsis` from `app/`). Copy it to `C:/Users/gdp/projects/IdeaToVideo/app/src-tauri/target/release/bundle/nsis/`, replacing the old one, so only the newest is kept.
 
 ## Finish
 
 - Merge `instagram-track` into `main` (a merge commit if needed), push `main`, delete the branch, remove your worktree. Never open a pull request.
-- Update `STATUS.md` (a new "Now" section in Hungarian), `DECISIONS.md` (the next free numbers), `docs/BUILD_PLAN.md` (item 4 done, "Next step": the Night shift, `reports/prompts/ITV-night-shift-prompt.md`).
-- Tell me in Hungarian, in plain words: where I find the Instagram text, what the caption of a ZG C2C Short looks like, how I post it as a Trial Reel and set the keyword DM once in ManyChat or GoHighLevel, and the "Fájlok" block from my CLAUDE.md.
+- Update `STATUS.md` (a new "Now" section in Hungarian), `DECISIONS.md` (the next free numbers), `docs/BUILD_PLAN.md` (item 4 done, "Next step": the hook versions and the claims check, `reports/prompts/ITV-hook-variants-prompt.md`).
+- Tell me in Hungarian, in plain words: where I find the Instagram text, what the caption of a ZG C2C Short looks like, how I post it as a Trial Reel and set the keyword DM once in ManyChat or GoHighLevel (with the Bot Fields block), and the "Fájlok" block from my CLAUDE.md.
