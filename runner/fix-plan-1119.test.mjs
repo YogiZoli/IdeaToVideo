@@ -229,9 +229,12 @@ test("a refused scene table is an error, not a stuck AI", async () => {
   await assert.rejects(withDeadline(() => new Promise(() => {}), 0.05, "too slow"), DeadlineError);
 });
 
-test("at most two tries, without the long patient waits; the limit is the user's choice", () => {
-  const tries = aiTries({ provider: "gemini", model: "x" }, "k1", [{ provider: "gemini", apiKey: "k2" }, { provider: "claude", apiKey: "k3" }, { provider: "openai", apiKey: "k4" }]);
-  assert.deepEqual(tries.map((t) => t.provider), ["gemini", "claude"]);
+test("at most three tries (DECISIONS 212), a dead key left out, without the long patient waits; the limit is the user's choice", () => {
+  const saved = [{ provider: "gemini", apiKey: "k2" }, { provider: "claude", apiKey: "k3" }, { provider: "openai", apiKey: "k4" }, { provider: "groq", apiKey: "k5" }];
+  const tries = aiTries({ provider: "gemini", model: "x" }, "k1", saved, {});
+  assert.deepEqual(tries.map((t) => t.provider), ["gemini", "claude", "openai"]);
+  // Claude said "no credit" a moment ago: it is not asked again
+  assert.deepEqual(aiTries({ provider: "gemini", model: "x" }, "k1", saved, { claude: { kind: "dead" } }).map((t) => t.provider), ["gemini", "openai", "groq"]);
   assert.ok(tries.every((t) => t.patient === false));
   assert.equal(aiStepSeconds("scenes", {}), 180, "3 minutes unless the user chose otherwise");
   assert.equal(aiStepSeconds("scenes", {}, 90), 90);

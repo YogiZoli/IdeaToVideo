@@ -146,6 +146,12 @@ function listIn(text) {
   return items.slice(1).every((x) => wordsOf(x).length <= 3) ? items.slice(0, 4) : null;
 }
 
+// "First ..., then ..., next ..., finally ...": the steps a voice counts out, 3 words each.
+export function stepsIn(text) {
+  const parts = String(text).split(/\b(?:first|firstly|then|next|after that|finally|lastly|second|third)\b,?/i).map((p) => wordsOf(p).filter((w) => !HANGING.test(w)).slice(0, 3).join(" ")).filter((p) => p);
+  return parts.length >= 4 ? parts.slice(-4) : null;
+}
+
 // A name as a sentence writes it: a Hungarian one takes an ending (Párizsban, Angliából).
 const PLACE_ENDINGS = /^(?:'s|’s|ban|ben|ba|be|ból|ből|ról|ről|ra|re|nak|nek|hoz|hez|höz|tól|től|ig|on|en|ön|n|i)$/;
 const LETTERS = /[\p{L}\p{N}]/u;
@@ -376,6 +382,33 @@ function ruleWords(template, sentences) {
       return { headline: ws.slice(0, 5).join(" ") };
     case "question":
       return /\?/.test(said) ? { question: upTo(0, 6).join(" ") } : null;
+    // the free plan's other kinds (first video fixes, DECISIONS 212): a card that is not text,
+    // filled only when the sentence really says two sides, a cause, a choice or a list
+    case "compare": {
+      const m = around(first, /\b(but|instead of|versus|vs\.?|unlike|rather than|compared to|compared with)\b/i, 5);
+      return m ? { left: m.before, right: m.after, word: "vs" } : null;
+    }
+    case "relation": {
+      const m = around(first, /\b(because|leads to|causes|turns into|becomes|means|lets you|gives you|so that)\b/i, 3);
+      if (!m) return null;
+      return m.joint === "because" ? { from: m.after, to: m.before } : { from: m.before, to: m.after };
+    }
+    case "choice": {
+      const m = around(first, /\b(instead of|rather than)\b/i, 5);
+      if (!m) return null;
+      const start = upTo(0, 5).join(" ");
+      return start && start !== m.before ? { start, good: m.before, bad: m.after } : null;
+    }
+    case "steps":
+    case "stairs": {
+      const items = stepsIn(said) ?? listIn(first);
+      return items && items.length >= 4 ? Object.fromEntries(items.slice(0, 4).map((x, i) => [`step${i + 1}`, wordsOf(x).slice(0, 3).join(" ")])) : null;
+    }
+    case "tiles":
+    case "shelf": {
+      const items = listIn(first);
+      return items && items.length >= 4 ? Object.fromEntries(items.slice(0, 4).map((x, i) => [`item${i + 1}`, wordsOf(x).slice(0, 3).join(" ")])) : null;
+    }
     case "number": {
       const n = numberIn(said.replace(DATE, " ").replace(CLOCK, " ").replace(YEAR, " ").replace(/\b\d{1,2}:\d{2}\b/g, " "));
       return n && n.after !== "%" ? { value: n.value, before: n.before, after: n.after } : null;
@@ -465,7 +498,18 @@ const ROTATION = ["statement", "highlight", "word"];
 
 // A scene by rule: a number the sentence says if there is one, else the
 // rotation, never what the scene before it used.
-export function ruleScene({ byId, sentences, previous, turn, first, title }) {
+// The kinds that are not plain text, tried before the text cards: each fills only when the
+// sentence says that thing (two sides, a cause, a choice, a list, steps).
+const SHAPES = ["compare", "versus", "relation", "cause", "choice", "steps", "stairs", "tiles", "shelf"];
+// The words a scene shows, to keep the same words out of two scenes.
+export const shownKey = (vars) =>
+  Object.values(vars ?? {})
+    .filter((v) => typeof v === "string" && /\p{L}/u.test(v))
+    .join(" ")
+    .toLowerCase()
+    .replace(/[^\p{L}\p{N}]+/gu, " ")
+    .trim();
+export function ruleScene({ byId, sentences, previous, turn, first, title, used = null, previousTemplate = null }) {
   const from = sentences[0].id;
   const to = sentences[sentences.length - 1].id;
   if (first && byId.title && previous !== byId.title.draw.component) {
@@ -474,12 +518,20 @@ export function ruleScene({ byId, sentences, previous, turn, first, title }) {
   }
   // a preset's own templates come first, they fill only when the sentence says that thing
   const own = Object.values(byId).filter((t) => t.ruleFirst && !t.rare).map((t) => t.id);
-  const tried = [...own, "percent", "number", ...Array.from({ length: ROTATION.length }, (_, i) => ROTATION[(turn + i) % ROTATION.length]), "chapter", "question"];
+  // the shapes rotate too, so two lists in a row are not the same card
+  const shapes = Array.from({ length: SHAPES.length }, (_, i) => SHAPES[(turn + i) % SHAPES.length]);
+  const tried = [...own, "percent", "number", "question", ...shapes, ...Array.from({ length: ROTATION.length }, (_, i) => ROTATION[(turn + i) % ROTATION.length]), "chapter"];
   for (const id of tried) {
     const t = byId[id];
-    if (!t || t.draw.component === previous) continue;
+    if (!t || t.draw.component === previous || t.id === previousTemplate) continue;
     const params = ruleParams(t, sentences);
-    if (params) return toScene(t, params, { from, to });
+    if (!params) continue;
+    const sc = toScene(t, params, { from, to });
+    // never the same words in two scenes (the "BEFORE" card of 2026-12-07 came back every few scenes)
+    const key = shownKey(sc.vars);
+    if (used && key && used.has(key)) continue;
+    if (used && key) used.add(key);
+    return sc;
   }
   // a template that needs no words: for a sentence with none a preset may show
   const said = sentences.map((s) => s.text).join(" ");
@@ -537,7 +589,7 @@ export function spaceRare(scenes, { templates, sentences, title = "" }) {
  * covered in order, nothing too long, nothing the templates do not have, no
  * component twice in a row. Returns the scenes and how many needed a rule.
  */
-export function mendPart({ answer, part, templates, previous = null, pace, title = "", atStart = false, off = [] }) {
+export function mendPart({ answer, part, templates, previous = null, pace, title = "", atStart = false, off = [], used = new Set() }) {
   const byId = Object.fromEntries(templates.map((t) => [t.id, t]));
   const { joined } = paceOf(pace);
   const index = new Map(part.map((s, i) => [s.id, i]));
@@ -548,6 +600,7 @@ export function mendPart({ answer, part, templates, previous = null, pace, title
   let at = 0;
   let turn = 0;
   let last = previous;
+  let lastTemplate = null;
 
   const byRule = (from, to) => {
     // grown by the pace's target: never one long slide over a gap
@@ -557,7 +610,8 @@ export function mendPart({ answer, part, templates, previous = null, pace, title
       let j = i;
       let t = lengthOf(part[i]);
       while (j < to && t < target && t + lengthOf(part[j + 1]) <= joined) t += lengthOf(part[++j]);
-      const sc = ruleScene({ byId, sentences: part.slice(i, j + 1), previous: last, turn: turn++, first: atStart && i === 0, title }) ?? fallbackScene(part.slice(i, j + 1), last, off);
+      const sc = ruleScene({ byId, sentences: part.slice(i, j + 1), previous: last, turn: turn++, first: atStart && i === 0, title, used, previousTemplate: lastTemplate }) ?? fallbackScene(part.slice(i, j + 1), last, off);
+      lastTemplate = sc.template ?? null;
       scenes.push(sc);
       last = sc.component;
       mended++;
@@ -595,6 +649,9 @@ export function mendPart({ answer, part, templates, previous = null, pace, title
       const sc = toScene(t, params, { from: part[from].id, to: part[end].id });
       scenes.push(sc);
       last = sc.component;
+      lastTemplate = sc.template ?? null;
+      const key = shownKey(sc.vars);
+      if (key) used.add(key);
     } else {
       if (t && params) problems.push(`${a.template} twice in a row`);
       byRule(from, end);
@@ -666,6 +723,8 @@ export async function makeTemplateScenes({ llm, nextLlm = null, budgetSeconds = 
 
   const parts = partsOf(sentences, calls);
   const planned = [];
+  // the words already on screen, over the whole plan (never the same words in two scenes)
+  const used = new Set();
   const warnings = [];
   let byRule = 0;
   let ai = llm;
@@ -702,7 +761,7 @@ export async function makeTemplateScenes({ llm, nextLlm = null, budgetSeconds = 
         const left = (until - Date.now()) / 1000;
         if (left <= 0) throw new DeadlineError("out of time");
         const text = await withDeadline(() => chat({ ...ai, messages: planMessages({ templates, sentences: part, title, language, pace, previous: planned.at(-1)?.template ?? null, shotRules: preset.shotRules, note }), json: true, temperature: 0.3 }), Math.min(left, budgetSeconds), "out of time");
-        const got = mendPart({ answer: extractJson(text), part, templates, previous, pace, title, atStart, off });
+        const got = mendPart({ answer: extractJson(text), part, templates, previous, pace, title, atStart, off, used: new Set(used) });
         if (!best || got.mended < best.mended) best = got;
         if (got.mended / Math.max(1, got.scenes.length) <= ASK_AGAIN_SHARE) break;
         note = got.problems.slice(0, 8).join("\n");
@@ -723,9 +782,10 @@ export async function makeTemplateScenes({ llm, nextLlm = null, budgetSeconds = 
         break;
       }
     }
-    best ??= mendPart({ answer: null, part, templates, previous, pace, title, atStart, off });
+    best ??= mendPart({ answer: null, part, templates, previous, pace, title, atStart, off, used: new Set(used) });
     byRule += best.mended;
     planned.push(...best.scenes);
+    for (const sc of best.scenes) if (shownKey(sc.vars)) used.add(shownKey(sc.vars));
   }
 
   let answer = joinShort({ scenes: spaceRare(planned, { templates, sentences, title }) }, { sentences, total, calls, gaps });

@@ -1272,7 +1272,10 @@ const commands = {
         onGiveUp: (e, ai, next) => {
           appendLog(projectDir, `scenes: ${ai.provider} gave up, ${e.message}`);
           if (e instanceof DeadlineError) abandonWork();
-          emit({ event: "progress", step: "fallback-provider", message: next ? `${ai.provider} took too long, so the next saved AI key is trying.` : "No AI finished in time, so the free plan is made." });
+          // what really happened (2026-12-07: Claude said "no credit" at once, and the app said "in time")
+          const who = PROVIDERS[ai.provider]?.label ?? ai.provider;
+          const why = e instanceof DeadlineError ? `${who} took longer than ${limit} seconds` : `${who} did not answer (${String(e.message).split(". ")[0]})`;
+          emit({ event: "progress", step: "fallback-provider", message: next ? `${why}, so ${PROVIDERS[next.provider]?.label ?? next.provider} is trying.` : `${why}, and no other AI key is left, so the free plan is made.` });
         },
       });
       const r = got.result;
@@ -1280,7 +1283,8 @@ const commands = {
       if (!r) {
         const simple = project.recipe?.preset || (identityDir && loadRecipe(identityDir)?.preset) ? await templateScenes({ projectDir, identityDir, look, llm: null }) : await simpleScenes({ projectDir, title: project.title, themeIsLight: isLightLook(look), off: offOf(look), pace: paceOfLook(look) });
         brollBack(projectDir);
-        addNote(projectDir, "scenes", `The AI did not make the scene plan in time (${failed.length} ${failed.length === 1 ? "try" : "tries"}, at most ${limit} seconds each), so the free rule-made plan was used. You can plan again with AI on the Scenes tab.`);
+        const names = failed.map((f) => `${PROVIDERS[f.provider]?.label ?? f.provider} (${f.timedOut ? `took over ${limit} s` : String(f.message).split(". ")[0]})`).join(", ");
+        addNote(projectDir, "scenes", `No AI made the scene plan: ${names}. The free rule-made plan was used. You can plan again with AI on the Scenes tab.`);
         project = setGate(loadProject(projectDir), "scenes", { state: project.autopilot ? "approved" : "pending", mode: "default" });
         saveProject(projectDir, project);
         const count = Array.isArray(simple.scenes) ? simple.scenes.length : simple.scenes;

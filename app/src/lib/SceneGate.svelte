@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { tableFrom } from "./sceneTable";
   // Gate 3: the scene table. The AI plans one scene per sentence or group of
   // sentences (Recommended). Each row shows what is said, the scene in plain
   // words and what is on screen. The user can swap a row for another scene of
@@ -88,8 +89,10 @@
     step = label;
     try {
       const r = await runner<T & Table>(command, { projectDir: dir, ...request });
-      // a plan made by rule has no AI gaps or notes: the table always has both lists
-      table = { ...r, gaps: r.gaps ?? [], warnings: r.warnings ?? [] };
+      // only an answer with the table replaces it (screen-translate has none: DECISIONS 212)
+      const next = tableFrom<Table>(r);
+      if (next) table = next;
+      else await load();
       edits = {};
       await changed();
     } catch (e) {
@@ -217,7 +220,13 @@
     {#if stale}
       <p class="warn">This scene table was made for an earlier voice, so it no longer fits. Plan again, with the AI or without it.</p>
     {:else if table.rows.length}
-      {#if gate?.mode === "default"}<p class="hint">This is the simple plan, made without AI. Plan again with the AI for livelier scenes.</p>{/if}
+      {#if gate?.mode === "default" && !freeOnly}
+        <!-- the free plan was used (first video fixes, DECISIONS 212): said, with one way back to the AI -->
+        <div class="keep free-plan">
+          <p>This is the free plan, made by rule because no AI answered in time. When an AI answers again, plan again with it for scenes that follow your words more closely.</p>
+          <button type="button" disabled={locked} onclick={plan}>Plan again with AI</button>
+        </div>
+      {:else if gate?.mode === "default"}<p class="hint">This is the free plan, made by rule (Free only is on).</p>{/if}
       <table>
         <caption class="help">What is said: the narration, sentence by sentence. Scene: how it is shown, its kind in grey; under it, why it fits; open the list to pick another (the AI's other good fits come first). On screen: the text in the picture, you can change it.</caption>
         <thead><tr><th>#</th><th>Time</th><th>What is said</th><th>Scene</th><th>On screen</th></tr></thead>

@@ -1,4 +1,4 @@
-import { savedKeys } from "./providers/llm.mjs";
+import { savedKeys, skippedNow } from "./providers/llm.mjs";
 
 // deadline.mjs: a stuck AI step never blocks a video.
 // ---- a stuck AI step (FIX_PLAN 2026-11-19, item 4, DECISIONS 190) ------------------------------
@@ -16,10 +16,15 @@ export const aiStepSeconds = (step, env = process.env, chosen) => {
   const n = Number(env[`ITV_AI_${step.toUpperCase()}_SECONDS`]);
   return Number.isFinite(n) && n > 0 ? Math.min(n, 600) : AI_STEP_SECONDS[step];
 };
-export function aiTries(llm, apiKey, saved = savedKeys()) {
+// The configured AI, then the other saved keys in the chain's order, at most three tries; a key
+// the skip list holds as dead (no credit, no model) is left out (first video fixes, DECISIONS 212).
+export const MAX_TRIES = 3;
+export function aiTries(llm, apiKey, saved = savedKeys(), skipped = skippedNow()) {
   const first = { provider: llm.provider, model: llm.model, effort: llm.effort ?? null, apiKey, patient: false };
-  const next = saved.find((k) => k.provider !== llm.provider);
-  return next ? [first, { provider: next.provider, model: next.model, effort: null, apiKey: next.apiKey, patient: false }] : [first];
+  const live = (p) => skipped[p]?.kind !== "dead";
+  const rest = saved.filter((k) => k.provider !== llm.provider && live(k.provider)).map((k) => ({ provider: k.provider, model: k.model, effort: null, apiKey: k.apiKey, patient: false }));
+  const all = live(llm.provider) || !rest.length ? [first, ...rest] : rest;
+  return all.slice(0, MAX_TRIES);
 }
 export function withDeadline(work, seconds, message) {
   let timer;
