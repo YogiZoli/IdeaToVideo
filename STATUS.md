@@ -1,10 +1,17 @@
 # STATUS: IdeaToVideo
 
-Frissítve: 2026-12-08 (az első kézzel készült videó javításai, DECISIONS 209 és 212 között; az Identity célja, DECISIONS 207 és 208; thumbnail 429 javítás, DECISIONS 206; a következő lépés mindig látszik, DECISIONS 203 és 204, Phase 11 2. tétel kész; az új menü, DECISIONS 202; sorrend: előbb a napi használat, DECISIONS 201; stratégia, DECISIONS 199 és 200)
+Frissítve: 2026-12-08 (a jelenetterv nem bukik el apróságon, DECISIONS 213; az első kézzel készült videó javításai, DECISIONS 209 és 212 között; az Identity célja, DECISIONS 207 és 208; thumbnail 429 javítás, DECISIONS 206; a következő lépés mindig látszik, DECISIONS 203 és 204, Phase 11 2. tétel kész; az új menü, DECISIONS 202; sorrend: előbb a napi használat, DECISIONS 201; stratégia, DECISIONS 199 és 200)
 
 End goal: helyben telepíthető asztali app, ami egy YouTube videót végigvisz ötlettől kész MP4-ig, a user saját gépén és kulcsaival, a HyperFrames motorral és a teljes HyperFrames registry katalógussal (234 komponens, DECISIONS 130).
 
 Fázisok (PRD 13): 0 pipeline Node-ra (**kész**) · 1 Tauri váz, onboarding, config és kulcstár, LLM (**kész, PR #2**) · 2 teljes menet a UI-ban (**kész, 2026-10-06, PR a main felé, merge-ölve**) · 3 pilot (**kész, 2026-10-07, PR #5**) · 4 kiadás (README kész; a többi később).
+
+## Now (2026-12-08, a jelenetterv nem bukik el apróságon, DECISIONS 213)
+
+- **Mi volt:** egy új ZG C2C videón a Scenes háromszor egymás után elbukott. Az AI terve kész volt, de két javítókör után is maradt benne egy 7 szavas felirat (6 fér), egy 4 szavas listaelem (3 fér), vagy egy sablon 6-szor (5 a határ). Ilyenkor az egész kifizetett terv elveszett, és hiba lett a vége.
+- **Most:** a túl hosszú feliratot a kód rövidíti, tagmondatnál ("One strange question"), és a táblázat kiírja, mit rövidített. A sablon ismétlése csak figyelmeztetés. Ha a terv mégsem megy át, nincs második fizetős próba: azonnal elkészül az ingyenes terv, egy mondattal a Preview fülön. A Scenes lépés így nem ér véget hibával.
+- **Tesztek:** npm test 830 teszt, 828 jó, 2 kihagyva, 0 hiba. A hibás videó másolatán, hamis AI-val: 3 hívás, utána az ingyenes terv, 49 jelenet.
+- **Következő lépés:** Zoltán újra megnyomja a Plan again with AI gombot a videón; az 1. lecke befejezése a lenti lépések szerint.
 
 ## Now (2026-12-08, az első kézzel készült videó javításai, DECISIONS 209 és 212 között)
 
