@@ -1,10 +1,24 @@
 # STATUS: IdeaToVideo
 
-Frissítve: 2026-12-08 (az első kézzel készült videó javításai, DECISIONS 209 és 212 között; az Identity célja, DECISIONS 207 és 208; thumbnail 429 javítás, DECISIONS 206; a következő lépés mindig látszik, DECISIONS 203 és 204, Phase 11 2. tétel kész; az új menü, DECISIONS 202; sorrend: előbb a napi használat, DECISIONS 201; stratégia, DECISIONS 199 és 200)
+Frissítve: 2026-12-08 (az Instagram tétel, DECISIONS 214, Phase 11 4. tétel kész; az első kézzel készült videó javításai, DECISIONS 209 és 212 között; az Identity célja, DECISIONS 207 és 208; thumbnail 429 javítás, DECISIONS 206; a következő lépés mindig látszik, DECISIONS 203 és 204, Phase 11 2. tétel kész; az új menü, DECISIONS 202; sorrend: előbb a napi használat, DECISIONS 201; stratégia, DECISIONS 199 és 200)
 
 End goal: helyben telepíthető asztali app, ami egy YouTube videót végigvisz ötlettől kész MP4-ig, a user saját gépén és kulcsaival, a HyperFrames motorral és a teljes HyperFrames registry katalógussal (234 komponens, DECISIONS 130).
 
 Fázisok (PRD 13): 0 pipeline Node-ra (**kész**) · 1 Tauri váz, onboarding, config és kulcstár, LLM (**kész, PR #2**) · 2 teljes menet a UI-ban (**kész, 2026-10-06, PR a main felé, merge-ölve**) · 3 pilot (**kész, 2026-10-07, PR #5**) · 4 kiadás (README kész; a többi később).
+
+## Now (2026-12-08, Instagram Trial Reel, DECISIONS 214, Phase 11 4. tétel kész)
+
+- **Minden Short Instagram Trial Reel is, ugyanabból az MP4-ből.** Nincs új render. Az app csak szöveget készít: semmit nem posztol, semmit nem küld a ManyChatnek vagy a GoHighLevelnek, nincs Instagram belépés.
+- **Hol találod:** a Short Your video fülén, a YouTube rész alatt: "Instagram Trial Reel" blokk. Benne: a caption, a komment kulcsszó, a DM szöveg, a "ManyChat Bot Fields" (keyword, link, dm_text, offer_name), a borítókép javaslat, és a "Post it as a Trial Reel" lépései, mindegyik mellett Copy. Ugyanez fájlban a videó mellett: `out/video-<időbélyeg>.instagram.txt`. Settings, Import & Export is felsorolja.
+- **A caption:** egy hook sor, két-négy rövid sor, "Comment CHECKLIST and I'll send you the free GoHighLevel starter checklist.", legfeljebb 5 hashtag. Affiliate célnál az első sor az affiliate mondat, a "more" fölött. Link nincs a captionben: azt a DM viszi.
+- **AI:** rendereléskor szabály alapján készül (AI nélkül is megvan), a fül megnyitásakor egyszer magától megírja az AI, és van "Write it again with AI" gomb. Ha nincs AI, egy mondat mondja, hogy szabály alapján készült.
+- **Kulcsszó:** a cél kulcsszava (a videó saját célja, különben az Identityé). Ha a célnak nincs, javaslat, és kiírja, hogy javaslat. Cél nélkül nincs kulcsszó és DM, egy link visz az Identity, Goal oldalra.
+- **Figyelmeztetés a kártyán:** ha a videó 3 percnél hosszabb (a Trial Reel nem jut el a nem követőkhöz), 4 GB-nál nagyobb, vagy nem 9:16. A render nem változott.
+- **16:9-es videó:** csak egy csendes sor: "Instagram takes 9:16 videos. Make a Short of this topic for Instagram."
+- **YouTube AI címke:** avatarral készült videónál egy csendes sor a YouTube részen: jelöld be az "Altered or synthetic content" kérdésnél, hogy Yes.
+- **Identity, Goal:** új Instagram rész: handle és fiók típus, a Creator az ajánlott, egy mondatban. A kulcsszó és a DM a cél fölötte, nem kérdezi kétszer.
+- **Tesztek:** `runner/instagram.test.mjs` 16 jó. `npm test` és `cargo test`: lásd a merge utáni sort. Böngészős mock: ZG C2C Short CHECKLIST kulcsszóval (Copy gombok működnek), 16:9 lecke a csendes sorral, cél nélküli Identity Shortja.
+- **Következő lépés:** a hook változatok és az állítások ellenőrzése (`reports/prompts/ITV-hook-variants-prompt.md`), utána a Night shift a jóváhagyott forgatókönyv kapuval.
 
 ## Now (2026-12-08, az első kézzel készült videó javításai, DECISIONS 209 és 212 között)
 
