@@ -84,14 +84,14 @@ test("a number the user never gave goes back to the AI once, and the screen is t
 
 test("the answers fill the Identity's own fields, and only those", () => {
   const fields = fieldsFrom(ANSWERS, {});
-  assert.deepEqual(fields.map((f) => f.field), ["audience", "brandVoice", "profile", "youtubeUrl", "landingUrl", "contentLanguage"]);
+  assert.deepEqual(fields.map((f) => f.field), ["audience", "brandVoice", "profile", "youtubeUrl", "contentLanguage"]);
   const get = (name, list = fields) => list.find((f) => f.field === name);
   assert.match(get("audience").value, /^Busy yoga teachers\. They want to fill their classes without paid ads\. What frustrates them: posting/);
   assert.match(get("brandVoice").value, /Warm and personal/);
   assert.match(get("brandVoice").value, /"we"/);
   assert.match(get("profile").value, /^Topic: yoga studio marketing\. Promise: fill/);
   assert.equal(get("youtubeUrl").value, "https://www.youtube.com/@growthlab");
-  assert.equal(get("landingUrl").value, "https://example.com/gift", "the free gift first");
+  assert.ok(!get("landingUrl"), "the links go to the Identity's goal, not to a Settings field (DECISIONS 207)");
   assert.equal(get("contentLanguage").value, "hu");
   assert.ok(!fields.some((f) => f.field === "name"), "the Identity's name is left alone");
 });
@@ -107,12 +107,13 @@ test("fields: the value now goes with it for the preview, a same value is no cha
   assert.equal(own.find((f) => f.field === "profile").value, "my profile");
 });
 
-test("fields: nothing typed fills nothing, a landing page falls back, a bad link is dropped", () => {
+test("fields: nothing typed fills nothing, the links go to the goal, a bad link is dropped", () => {
   assert.deepEqual(fieldsFrom({}, {}), []);
   assert.deepEqual(fieldsFrom({ lang: "xx", gift: "not a link at all" }, {}), []);
-  assert.equal(fieldsFrom({ site: "example.com" }, {})[0].value, "https://example.com", "a scheme is added");
-  assert.equal(fieldsFrom({ course: "https://c.example", site: "https://s.example" }, {})[0].value, "https://c.example");
-  assert.deepEqual(fieldsFrom({ gift: "javascript:alert(1)" }, {}), [], "only http and https");
+  assert.equal(fieldsFrom({ youtube: "www.youtube.com/@x" }, {})[0].value, "https://www.youtube.com/@x", "a scheme is added");
+  // the gift, the course and the site are offered on Identity, Goal, never written as a field (DECISIONS 207)
+  assert.deepEqual(fieldsFrom({ course: "https://c.example", site: "https://s.example" }, {}), []);
+  assert.deepEqual(fieldsFrom({ youtube: "javascript:alert(1)" }, {}), [], "only http and https");
   assert.deepEqual(missingAnswers({ who: "x" }), ["Result", "Topic", "Searches", "Frustration", "Proof"]);
   assert.deepEqual(missingAnswers(ANSWERS), []);
 });

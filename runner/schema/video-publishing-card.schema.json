@@ -77,6 +77,24 @@
         "null"
       ]
     },
+    "goal": {
+      "$comment": "What a viewer should do after the video (DECISIONS 207): the video's own goal or its Identity's. from: video, identity or script (the one the script was written for). Optional; null without a goal.",
+      "type": ["object", "null"],
+      "additionalProperties": false,
+      "properties": {
+        "kind": { "enum": ["lead-magnet", "offer", "affiliate", "subscribe"] },
+        "name": { "type": ["string", "null"], "maxLength": 160 },
+        "url": { "type": ["string", "null"], "maxLength": 1000 },
+        "gets": { "type": ["string", "null"], "maxLength": 400 },
+        "keyword": { "type": ["string", "null"], "pattern": "^[A-Z]{2,12}$" },
+        "from": { "enum": ["video", "identity", "script", null] }
+      }
+    },
+    "pinnedComment": {
+      "$comment": "The comment to paste under the video and pin, made from the goal (DECISIONS 207). Optional; null without a goal.",
+      "type": ["string", "null"],
+      "maxLength": 2000
+    },
     "next": {
       "type": "object"
     },

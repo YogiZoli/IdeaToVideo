@@ -16,6 +16,8 @@ import fs from "node:fs";
 import { isShort } from "../../shorts/index.mjs";
 import path from "node:path";
 import { chat, extractJson } from "../../providers/llm.mjs";
+import { descriptionLines, pinnedComment, identityChannel } from "../../goal/index.mjs";
+import { goalOfCard } from "./publish.mjs";
 
 export const TITLE_MAX = 100; // YouTube's own limit
 export const TAGS_MAX = 500; // YouTube's limit for all tags together, in characters
@@ -58,10 +60,18 @@ export function cleanTags(tags) {
   return out;
 }
 
-// The description: the AI's summary, then the facts by code.
-export function description(summary, publish) {
-  const parts = [summary.trim()];
-  if (publish?.landingUrl) parts.push(publish.landingUrl);
+// The description: the goal and its link on line one (DECISIONS 207; the channel wizard's
+// advice: the free gift on line one), the AI's summary, then the facts by code. `goal`: the
+// goal read now; left out, the card's. An affiliate link carries its one plain line, and
+// nothing else is said about sources. A card from before the goal keeps its landing page link
+// after the summary, as before.
+export function description(summary, publish, { goal, youtubeUrl = null } = {}) {
+  const g = goal !== undefined ? goal : (publish?.goal ?? null);
+  const top = descriptionLines(g, { youtubeUrl });
+  const parts = [];
+  if (top.length) parts.push(top.join("\n"));
+  parts.push(summary.trim());
+  if (!top.length && !g && publish?.landingUrl) parts.push(publish.landingUrl);
   const calls = (publish?.commentCalls ?? []).filter((c) => c.keyword);
   // the keyword alone, in any language: the narration already says "comment"
   if (calls.length) parts.push(calls.map((c) => `${c.keyword}${c.gets ? `: ${c.gets}` : ""}`).join("\n"));
@@ -174,8 +184,9 @@ export async function makePackaging({ llm, projectDir, language = "en" }) {
 }
 
 // The YouTube texts of a rendered video: the packaging, with the
-// description put together by code. null without packaging.
-export function youtubeTexts(projectDir, videoFile) {
+// description put together by code, and the comment to pin. null without packaging.
+// identityDir: the goal is read now (a goal set after the render still counts).
+export function youtubeTexts(projectDir, videoFile, identityDir = null) {
   const pack = loadPackaging(projectDir);
   if (!pack) return null;
   let publish = null;
@@ -190,13 +201,17 @@ export function youtubeTexts(projectDir, videoFile) {
   } catch {
     project = null;
   }
-  const texts = { titles: pack.titles, title: pack.title, summary: pack.summary, description: description(pack.summary, publish), tags: pack.tags };
-  return isShort(project) ? { ...texts, ...shortTexts(pack), format: "short" } : texts;
+  const goal = identityDir ? goalOfCard(projectDir, identityDir, { goal: publish?.goal ?? null }).goal : (publish?.goal ?? null);
+  const youtubeUrl = identityDir ? identityChannel(identityDir).youtubeUrl ?? null : null;
+  const pinned = goal ? pinnedComment(goal, { youtubeUrl }) : (publish?.pinnedComment ?? null);
+  const texts = { titles: pack.titles, title: pack.title, summary: pack.summary, description: description(pack.summary, publish, { goal, youtubeUrl }), tags: pack.tags, pinnedComment: pinned };
+  return isShort(project) ? { ...texts, ...shortTexts(pack, descriptionLines(goal, { youtubeUrl })), format: "short" } : texts;
 }
 
 // The Short's variant of the card (DECISIONS 188): one title line, a short description, hashtags.
 // Nothing is published: these are texts to copy, as for a long video.
-export function shortTexts(pack) {
+// goalLines: the goal's description lines (DECISIONS 207), after the short text.
+export function shortTexts(pack, goalLines = []) {
   const title = String(pack.title ?? "").replace(/\s+/g, " ").trim().slice(0, 90);
   const sentences = String(pack.summary ?? "").replace(/\s+/g, " ").split(/(?<=[.!?])\s+/).filter(Boolean);
   let short = "";
@@ -204,7 +219,8 @@ export function shortTexts(pack) {
   // \p{M}: Khmer and other scripts keep their vowel signs
   const tags = (pack.tags ?? []).map((t) => String(t).replace(/[^\p{L}\p{M}\p{N}]/gu, "")).filter((t) => t.length > 1).slice(0, 4);
   const hashtags = ["#Shorts", ...tags.map((t) => `#${t}`)];
-  return { title, titles: [title], description: `${short || title}
+  const goal = goalLines.length ? `\n\n${goalLines.join("\n")}` : "";
+  return { title, titles: [title], description: `${short || title}${goal}
 
 ${hashtags.join(" ")}`, hashtags };
 }

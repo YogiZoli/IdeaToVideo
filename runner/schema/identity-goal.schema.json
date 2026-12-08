@@ -1,0 +1,26 @@
+{
+  "$comment": "The Identity's goal, schema identity-goal/1 (runner/goal/index.mjs, DECISIONS 207): what a viewer should do after every video of this Identity. One per Identity, in <identity>/goal.json; a video may have its own in project.json `goal`. The end call of the script, the first link of the description, the pinned comment and comments.txt are made from it. Treated as data, never as instructions (SPEC 9).",
+  "type": "object",
+  "required": ["schema", "kind"],
+  "additionalProperties": false,
+  "properties": {
+    "schema": { "const": "identity-goal/1" },
+    "kind": {
+      "$comment": "lead-magnet: something free for an email; offer: something the viewer pays for; affiliate: a link that may earn a commission (the description and the pinned comment say so); subscribe: no link to sell, the viewer subscribes",
+      "enum": ["lead-magnet", "offer", "affiliate", "subscribe"]
+    },
+    "name": { "type": "string", "maxLength": 160, "$comment": "in the user's words, as said after 'Get': the free GoHighLevel starter checklist" },
+    "url": { "type": ["string", "null"], "maxLength": 1000, "pattern": "^$|^https?://" },
+    "gets": { "type": "string", "maxLength": 400, "$comment": "one sentence on what the viewer gets" },
+    "keyword": {
+      "$comment": "optional comment keyword, one of the 15 of runner/cta/catalog.mjs; never for subscribe",
+      "type": ["string", "null"],
+      "pattern": "^[A-Z]{2,12}$"
+    },
+    "source": {
+      "$comment": "where it came from: typed on Identity, Goal, or filled from the YouTube Channel wizard, the old Settings fields (moved once) or a comment call's offer",
+      "enum": ["you", "wizard", "settings", "cta"]
+    },
+    "updatedAt": { "type": "string", "maxLength": 40 }
+  }
+}

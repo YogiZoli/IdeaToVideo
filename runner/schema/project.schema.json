@@ -92,6 +92,22 @@
         "videoId": { "type": "string", "pattern": "^[A-Za-z0-9_-]{11}$" }
       }
     },
+    "goal": {
+      "type": "object",
+      "$comment": "this video's own goal (a lesson with its own worksheet), set on the Script tab; the same fields as <identity>/goal.json, schema identity-goal/1, checked by runner/goal/index.mjs. Missing: the Identity's goal (DECISIONS 207)",
+      "required": ["schema", "kind"],
+      "additionalProperties": false,
+      "properties": {
+        "schema": { "const": "identity-goal/1" },
+        "kind": { "enum": ["lead-magnet", "offer", "affiliate", "subscribe"] },
+        "name": { "type": "string", "maxLength": 160 },
+        "url": { "type": ["string", "null"], "maxLength": 1000 },
+        "gets": { "type": "string", "maxLength": 400 },
+        "keyword": { "type": ["string", "null"], "pattern": "^[A-Z]{2,12}$" },
+        "source": { "enum": ["you", "wizard", "settings", "cta"] },
+        "updatedAt": { "type": "string", "maxLength": 40 }
+      }
+    },
     "scriptApproved": {
       "type": "object",
       "$comment": "the user approved the script on the Script tab, by hand; a run that approves the gate by itself never sets it, a new or edited script clears it. The Night shift's gate reads it (DECISIONS 203)",

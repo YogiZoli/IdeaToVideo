@@ -6,7 +6,11 @@
 // at gate 1 (title, summary, tags; DECISIONS 86).
 //
 //   out/video-<stamp>.card.json      the card (schema video-publishing-card/1)
-//   out/video-<stamp>.comments.txt   the comment calls, for people
+//   out/video-<stamp>.comments.txt   the pinned comment and the comment calls, for people
+//
+// The goal (goal/index.mjs, DECISIONS 207) is read when the card is written: the video's own,
+// else the Identity's, else the one the script was written for. It gives the landing page link,
+// the card's `goal` block and the pinned comment.
 //
 // The schema (runner/schema/video-publishing-card.schema.json) is the
 // shared language with the publishing app: the file of "Export card" and
@@ -27,6 +31,7 @@ import { loadPackaging } from "./youtube.mjs";
 import { thumbnailBlock } from "../../thumbnail/card.mjs";
 import { loadBrief, briefForCard } from "../../research/index.mjs";
 import { loadPreset } from "../../presets/index.mjs";
+import { goalForVideo, normalizeGoal, cardGoal, pinnedComment, replyLines, identityChannel } from "../../goal/index.mjs";
 
 export const CARD_SCHEMA = "video-publishing-card/1";
 const r3 = (x) => Math.round(x * 1000) / 1000;
@@ -52,8 +57,27 @@ const srtOf = (videoFile) => {
   return fs.existsSync(f) ? { srt: fs.readFileSync(f, "utf8") } : {};
 };
 
+// The goal of a video when its card is written: its own or its Identity's (identityDir), else
+// the one its script was written for (script.publishing.goal), else none.
+export function goalOfCard(projectDir, identityDir, pub = {}) {
+  let project = null;
+  try {
+    project = loadProject(projectDir);
+  } catch {
+    project = null;
+  }
+  const found = goalForVideo({ project, identityDir, brief: readJson(projectDir, "brief.json") });
+  if (found.goal) return found;
+  try {
+    return pub.goal ? { goal: normalizeGoal(pub.goal), from: "script" } : { goal: null, from: null };
+  } catch {
+    return { goal: null, from: null };
+  }
+}
+
 // chapters: [{ start, title }] from export.mjs chapters().
-export function buildCard(projectDir, videoFile, { language = "en", total, chapters = [], chaptersText = "", appVersion = null, project = {}, syntheticMedia = false } = {}) {
+// identityDir: the video's Identity, for its goal and its channel's address.
+export function buildCard(projectDir, videoFile, { language = "en", total, chapters = [], chaptersText = "", appVersion = null, project = {}, syntheticMedia = false, identityDir = null } = {}) {
   const script = readJson(projectDir, "script.json");
   const sentences = readJson(projectDir, "sentences.json") ?? [];
   const mdFile = path.join(projectDir, "script.md");
@@ -83,6 +107,8 @@ export function buildCard(projectDir, videoFile, { language = "en", total, chapt
   calls.sort((a, b) => (a.start ?? 0) - (b.start ?? 0));
   const pub = script?.publishing ?? {};
   const pack = loadPackaging(projectDir);
+  const { goal, from } = goalOfCard(projectDir, identityDir, pub);
+  const youtubeUrl = identityDir ? identityChannel(identityDir).youtubeUrl ?? null : null;
   // One lesson of an imported course (DECISIONS 122): where it sits in the
   // course's playlist. Left out of every other video's card.
   const s = loadProject(projectDir).series;
@@ -106,7 +132,10 @@ export function buildCard(projectDir, videoFile, { language = "en", total, chapt
     app: { name: "IdeaToVideo", version: appVersion },
     video: { file: `${base}.mp4`, seconds: r3(total ?? sentences.at(-1)?.end ?? 0), language, title: project.title || script?.title || null, workingTitle: script?.title ?? null },
     searchKeyword: pub.searchKeyword ?? null,
-    landingUrl: pub.landingUrl ?? null,
+    landingUrl: goal ? goal.url ?? null : pub.landingUrl ?? null,
+    // what a viewer should do after the video (DECISIONS 207), and the comment to pin
+    goal: cardGoal(goal, from),
+    pinnedComment: pinnedComment(goal, { youtubeUrl }),
     next: { video: pub.nextVideo ?? null, playlist: pub.playlist ?? null },
     chapters: chapters.map((c) => ({ start: r3(c.start), title: c.title })),
     chaptersText,
@@ -129,16 +158,27 @@ export function buildCard(projectDir, videoFile, { language = "en", total, chapt
   };
 }
 
-// The comment calls for people: what to reply to, and when it is said.
+// The comment calls for people: the comment to pin (DECISIONS 207), what to reply to, and
+// when each keyword is said. A keyword whose call said the goal is answered with its link.
 export function commentsText(publish) {
   const clock = (s) => (s === null ? "?" : `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`);
-  if (!publish.commentCalls.length) return "This video asks for no comment keywords.\n";
-  const lines = ["Comment keywords in this video", ""];
-  for (const c of publish.commentCalls) {
+  const lines = [];
+  if (publish.pinnedComment) lines.push("Pinned comment (paste it under the video, then pin it)", "", publish.pinnedComment, "", "");
+  const goal = publish.goal ?? null;
+  const calls = publish.commentCalls ?? [];
+  const replies = goal ? replyLines(goal, calls) : [];
+  if (!calls.length) {
+    lines.push("This video asks for no comment keywords.", ...replies);
+    return lines.join("\n") + "\n";
+  }
+  lines.push("Comment keywords in this video", "");
+  for (const c of calls) {
     lines.push(`${c.keyword}  (${TEMPERATURES[c.temperature]?.label ?? c.temperature}, at ${clock(c.start)})  viewer gets: ${c.gets ?? ""}`);
   }
-  lines.push("", "Reply to each keyword comment with the matching link.");
-  if (publish.landingUrl) lines.push(`Landing page: ${publish.landingUrl}`);
+  lines.push("", ...replies);
+  const others = [...new Set(calls.map((c) => c.keyword))].filter((k) => !replies.some((r) => r.startsWith(`Reply to ${k} `)));
+  if (others.length) lines.push(replies.length ? `Reply to ${others.join(", ")} with the matching link.` : "Reply to each keyword comment with the matching link.");
+  if (publish.landingUrl && !replies.length) lines.push(`Landing page: ${publish.landingUrl}`);
   return lines.join("\n") + "\n";
 }
 

@@ -63,6 +63,16 @@ Never mention a link, the description or a landing page anywhere in the
 script: the link is in the video description, the narration does not point
 to it.
 
+## The goal
+
+When the data has "goal", it is what this channel wants the viewer to do after
+the video (its kind, its name in the creator's words, what the viewer gets).
+The end call is the goal's call: say its name plainly and what the viewer gets
+from it, as one direct sentence. Use the goal only for context everywhere else:
+never sell it in the teaching, never invent a price, a discount or a promise
+it does not make. When the goal's kind is "just subscribe" and there is no end
+comment call, own.recap may end by asking the viewer to subscribe for more.
+
 ## Search keyword
 
 When the data has a keyword, it is what viewers type into YouTube search, so

@@ -79,6 +79,11 @@ const COMMANDS: &[(&str, Option<&[&str]>)] = &[
     ("cta-state", None),
     ("cta-check", None),
     ("cta-save", None),
+    // the Identity's goal and a video's own (DECISIONS 207): files only
+    ("goal-state", None),
+    ("goal-save", None),
+    ("goal-preview", None),
+    ("goal-video-save", None),
     ("footage-list", None),
     ("footage-add", None),
     ("footage-update", None),

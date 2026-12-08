@@ -37,6 +37,7 @@ import { visualCheck, estimateVisual, readReport as visualReport } from "./gates
 import { assemble } from "./gates/build/assemble.mjs";
 import { writeExtras } from "./gates/render/export.mjs";
 import { sendCard } from "./publishing.mjs";
+import { loadGoal, saveGoal, clearGoal, migrateGoal, goalForVideo, goalCalls, videoGoal, suggestions as goalSuggestions, kindsForUi, goalPreview, identityChannel, normalizeGoal as normalizeGoalInput } from "./goal/index.mjs";
 import { youtubeTexts, makePackaging, savePackaging, loadPackaging } from "./gates/render/youtube.mjs";
 import { isLightLook, libraryDir, baseTheme, callColor } from "./gates/build/assemble.mjs";
 import { loadCard, saveCard, cardTheme, cardFamilies, contrastReport, normalizeCard } from "./brand/card.mjs";
@@ -78,7 +79,7 @@ import { previewCourse, importCourse, listCourses, exportCourse, readSeed } from
 import { channelBoard, setUpload, markSent } from "./course/board.mjs";
 import { bridgeLines } from "./course/bridge.mjs";
 import { previewCard as previewTrafficCard, saveCard as saveTrafficCard, loadCard as loadTrafficCard } from "./planner/traffic-card.mjs";
-import { wizardState, saveDraft as saveWizardDraft, wizardKit, wizardSave, wizardExport } from "./channelwizard/index.mjs";
+import { wizardState, saveDraft as saveWizardDraft, loadDraft as loadWizardDraft, wizardKit, wizardSave, wizardExport } from "./channelwizard/index.mjs";
 import { nightCandidates, loadShift, saveShift, clearShift, prepareForNight } from "./channels/night.mjs";
 import { seedsFrom, contextOf, vidiqBalance, research as plannerResearch, saveResearch, loadResearch, planPlaylist, outlineVideos, buildStructure } from "./planner/index.mjs";
 import * as thumbnail from "./thumbnail/index.mjs";
@@ -233,6 +234,32 @@ function ctaOf(identityDir, own) {
   loadCtaChecked(identityDir);
   return videoPlan({ identityDir });
 }
+// The Identity's goal and what the Goal page shows with it (goal/index.mjs, DECISIONS 207):
+// the old Settings fields are moved in once (`moved`: the window clears them), the suggestions
+// from what already exists, and how a video says it.
+function goalState(identityDir, channel = null) {
+  const { goal, moved, legacy } = migrateGoal(identityDir, channel);
+  const ch = channel ?? identityChannel(identityDir);
+  let answers = {};
+  try {
+    answers = (identityDir && loadWizardDraft(identityDir)?.answers) || {};
+  } catch {
+    answers = {};
+  }
+  return { goal, moved, legacy, kinds: kindsForUi(), keywords: catalogForUi(), suggestions: goalSuggestions({ wizardAnswers: answers, channel: ch, cta: loadCtaChecked(identityDir) }), preview: goalPreviewOf(goal, ch.youtubeUrl ?? null), youtubeUrl: ch.youtubeUrl ?? null };
+}
+const goalPreviewOf = goalPreview;
+// A ONE Video's goal: its own (project.json `goal`), the Identity's, and the one it uses.
+function videoGoalState(projectDir, identityDir) {
+  try {
+    const project = loadProject(projectDir);
+    const used = goalForVideo({ project, identityDir, brief: readBrief(projectDir) });
+    return { own: project.goal ?? null, identity: identityDir ? loadGoal(identityDir) : null, used: used.goal, from: used.from };
+  } catch {
+    return null;
+  }
+}
+
 function ctaLook(identityDir) {
   const theme = identityDir ? cardTheme(loadCard(identityDir).card, categories()) : baseTheme("blue-professional");
   return { bg: theme.bg, fg: theme.fg, font: theme["font-display"], buttons: Object.fromEntries(Object.keys(TEMPERATURES).map((t) => [t, callColor({ temperature: t }, theme)])) };
@@ -382,7 +409,7 @@ function readVoiceInfo(projectDir) {
 // The newest render of a project, with its captions and chapters, so the UI
 // shows it again after a restart or an Autopilot run.
 
-function latestVideo(projectDir) {
+function latestVideo(projectDir, identityDir = null) {
   const out = path.join(projectDir, "out");
   if (!fs.existsSync(out)) return null;
   const mp4 = fs.readdirSync(out).filter((f) => /^video-.*\.mp4$/.test(f)).sort().pop();
@@ -407,7 +434,7 @@ function latestVideo(projectDir) {
     comments: fs.existsSync(`${base}.comments.txt`) ? fs.readFileSync(`${base}.comments.txt`, "utf8") : null,
     calls,
     syntheticMedia,
-    youtube: youtubeTexts(projectDir, file),
+    youtube: youtubeTexts(projectDir, file, identityDir),
   };
 }
 
@@ -426,13 +453,15 @@ async function writeScriptGate({ projectDir, identityDir, llm, input = {}, chann
   saveProject(projectDir, project);
   appendLog(projectDir, `script: writing with ${llm.provider}/${llm.model || "default model"}`);
   try {
-    const plan = ctaOf(identityDir, input.cta);
+    // the goal: the video's own, else the Identity's (DECISIONS 207); its call is the end call
+    const { goal } = goalForVideo({ project, identityDir, channel: Object.keys(channel ?? {}).length ? channel : null, brief: readBrief(projectDir) });
+    const plan = goalCalls(ctaOf(identityDir, input.cta), goal);
     // a Short's length is the recipe's seconds, whatever the tab sent (DECISIONS 188)
     if (isShort(project)) input = { ...input, targetLengthMin: project.recipe.targetLengthMin, format: "short" };
     const res = await timed("script", Number(input.targetLengthMin) || 8, emit, () =>
       writeScript({
         llm: { provider: llm.provider, model: llm.model, effort: llm.effort ?? null, apiKey: key() },
-        input: { ...input, keyword: input.keyword ?? project.keyword ?? undefined, brief: readBrief(projectDir) ?? undefined, seed: readSeed(projectDir), bridge: bridgeLines(path.dirname(projectDir), project.series), channel, language: project.language, dictionary: dictionaryData(dict), commentCalls: plan.filter((c) => c.mode === "narrator"), notes: notesOf(projectDir), research: briefForScript(loadBrief(projectDir)), styleNote: project.recipe?.preset ? loadPreset(project.recipe.preset).scriptNote : null },
+        input: { ...input, keyword: input.keyword ?? project.keyword ?? undefined, brief: readBrief(projectDir) ?? undefined, seed: readSeed(projectDir), bridge: bridgeLines(path.dirname(projectDir), project.series), channel, language: project.language, dictionary: dictionaryData(dict), commentCalls: plan.filter((c) => c.mode === "narrator"), notes: notesOf(projectDir), goal, research: briefForScript(loadBrief(projectDir)), styleNote: project.recipe?.preset ? loadPreset(project.recipe.preset).scriptNote : null },
         onProgress: (p) => emit({ event: "progress", ...p }),
       }),
     );
@@ -751,6 +780,31 @@ const commands = {
   },
   "cta-check": async ({ profile }) => ({ profile: normalizeCta(profile) }),
 
+  // The Identity's goal (Identity, Goal; DECISIONS 207). `channel`: the window's settings, so the
+  // old landing page fields move in once; without it identity.json is read.
+  "goal-state": async ({ identityDir, channel = null }) => goalState(identityDir, channel),
+  "goal-save": async ({ identityDir, goal }) => {
+    if (!identityDir) throw new Error("No Identity to save the goal for.");
+    if (goal) saveGoal(identityDir, { ...goal, source: goal.source ?? "you" });
+    else clearGoal(identityDir);
+    return goalState(identityDir);
+  },
+  // the Goal page's preview while typing: how a video says it, nothing saved
+  "goal-preview": async ({ identityDir, goal }) => {
+    try {
+      const g = goal ? normalizeGoalInput(goal) : null;
+      return { preview: goalPreviewOf(g, identityDir ? identityChannel(identityDir).youtubeUrl ?? null : null), error: null };
+    } catch (e) {
+      return { preview: null, error: e.message };
+    }
+  },
+  // A ONE Video's own goal (the Script tab): an object sets it, null goes back to the Identity's.
+  "goal-video-save": async ({ projectDir, identityDir, goal = null }) => {
+    saveProject(projectDir, videoGoal(loadProject(projectDir), goal));
+    appendLog(projectDir, goal ? "goal: this video has its own goal" : "goal: this video uses its Identity's goal");
+    return { goal: videoGoalState(projectDir, identityDir) };
+  },
+
   // The Identity's segments (cta/segments.mjs). An upload is copied into
   // <identity>/segments by the Rust core (import_segment) first; this checks
   // and registers it.
@@ -1016,10 +1070,10 @@ const commands = {
 
   "dictionary-check": async ({ projectDir, identityDir }) => ({ findings: dictionaryFindings(projectDir, identityDir) }),
 
-  "load-project": async ({ projectDir, liveProjects = null }) => {
+  "load-project": async ({ projectDir, identityDir, liveProjects = null }) => {
     const project = recovered(projectDir, liveProjects);
     const md = path.join(projectDir, "script.md");
-    return { project, brief: readBrief(projectDir), scriptMarkdown: fs.existsSync(md) ? fs.readFileSync(md, "utf8") : null, calls: scriptCalls(projectDir), latestVideo: latestVideo(projectDir), stills: stillsOf(projectDir), voiceInfo: readVoiceInfo(projectDir), thumbnailChosen: !!thumbnail.loadState(projectDir).chosen, researchState: loadBrief(projectDir)?.state ?? null };
+    return { project, brief: readBrief(projectDir), scriptMarkdown: fs.existsSync(md) ? fs.readFileSync(md, "utf8") : null, calls: scriptCalls(projectDir), latestVideo: latestVideo(projectDir, identityDir), goal: videoGoalState(projectDir, identityDir), stills: stillsOf(projectDir), voiceInfo: readVoiceInfo(projectDir), thumbnailChosen: !!thumbnail.loadState(projectDir).chosen, researchState: loadBrief(projectDir)?.state ?? null };
   },
 
   // Gate 1. Writes script.json + script.md and leaves the gate pending (or
@@ -1488,7 +1542,7 @@ const commands = {
     // Captions and chapters next to the video. A problem here never loses the
     // render: the video is there, the note says what is missing.
     try {
-      const extras = writeExtras(projectDir, r.file, { language: loadProject(projectDir).language, total: r.seconds, project: loadProject(projectDir), syntheticMedia: usesGenerated(projectDir, identityDir) });
+      const extras = writeExtras(projectDir, r.file, { language: loadProject(projectDir).language, total: r.seconds, project: loadProject(projectDir), syntheticMedia: usesGenerated(projectDir, identityDir), identityDir });
       appendLog(projectDir, `render: captions and chapters written${extras.chaptersNote ? `, ${extras.chaptersNote}` : ""}`);
       return { ...r, ...extras };
     } catch (e) {
