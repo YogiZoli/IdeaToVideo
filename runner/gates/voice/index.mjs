@@ -22,7 +22,7 @@ import * as gemini from "../../providers/tts/gemini.mjs";
 import * as kokoro from "../../providers/tts/kokoro.mjs";
 import * as googlecloud from "../../providers/tts/googlecloud.mjs";
 import { synthLoop } from "../../providers/music/synth.mjs";
-import { joinBlocks, mix, duration, clipAudio, silence } from "../../audio.mjs";
+import { joinBlocks, mix, duration, clipAudio, silence, trimToSpeech, PAUSE_SECONDS } from "../../audio.mjs";
 import * as elevenlabsMusic from "../../providers/music/elevenlabs.mjs";
 
 export const VOICE_PROVIDERS = { elevenlabs, gemini, kokoro, googlecloud };
@@ -200,8 +200,11 @@ async function withInserts({ projectDir, blocks, files, audioDir, env }) {
       if (after[call.slot] !== i) continue;
       const clip = path.join(projectDir, call.file);
       if (!fs.existsSync(clip)) throw new Error(`The segment for ${call.keyword} is missing from the project. Write the script again at gate 1.`);
-      const a = await clipAudio(clip, path.join(audioDir, `segment-${call.slot}.mp3`), env);
-      inserts.push({ at: items.length, seconds: a.seconds, call: { slot: call.slot, keyword: call.keyword, temperature: call.temperature, file: call.file, seconds: a.seconds, text: call.text ?? null } });
+      // only the talk goes in: a silent moving head at the end is cut off (DECISIONS 212)
+      const cut = await trimToSpeech(clip, path.join(projectDir, "segments", `${call.slot}.speech.mp4`), env).catch(() => ({ file: clip, span: null }));
+      const file = path.relative(projectDir, cut.file).split(path.sep).join("/");
+      const a = await clipAudio(cut.file, path.join(audioDir, `segment-${call.slot}.mp3`), env);
+      inserts.push({ at: items.length, seconds: a.seconds, call: { slot: call.slot, keyword: call.keyword, temperature: call.temperature, file, seconds: a.seconds, text: call.text ?? null, ...(cut.file !== clip ? { trimmedFrom: cut.span.total } : {}) } });
       items.push(a.file);
     }
   }
@@ -287,4 +290,65 @@ export async function setMusic({ projectDir, music, env = process.env, onProgres
   const info = { ...(fs.existsSync(infoFile) ? JSON.parse(fs.readFileSync(infoFile, "utf8")) : {}), ...m, music: bgm ? path.basename(bgm) : null, musicSource: source, musicLabel: label };
   fs.writeFileSync(infoFile, JSON.stringify(info, null, 2) + "\n");
   return info;
+}
+
+// A comment-call clip swapped or taken out, with no new reading (DECISIONS 212):
+// the narration blocks already read (audio/blocks) are joined again around the
+// clips the script now names, the word times move with them, and the music is
+// mixed again. Free, a few seconds. The sentences keep their ids, so the scene
+// table stays valid. Returns the shift as a function of an old time, for the
+// avatar clips cut from the earlier narration.
+export async function rejoinVoice({ projectDir, env = process.env, onProgress = () => {} }) {
+  const audioDir = path.join(projectDir, "audio");
+  const infoFile = path.join(audioDir, "voice.json");
+  const sttFile = path.join(audioDir, "stt.json");
+  if (!fs.existsSync(infoFile) || !fs.existsSync(sttFile)) throw new Error("Make the voice first.");
+  const info = JSON.parse(fs.readFileSync(infoFile, "utf8"));
+  const blockDir = path.join(audioDir, "blocks");
+  const files = fs.existsSync(blockDir) ? fs.readdirSync(blockDir).filter((f) => /^\d+\.(mp3|wav)$/.test(f)).sort().map((f) => path.join(blockDir, f)) : [];
+  if (!files.length || files.length !== info.blocks) throw new Error("The narration parts of this voice are missing, so the clip cannot be swapped without reading the voice again. Make the voice again on the Voice and music tab.");
+  const langs = videoLanguages(readProject(projectDir) ?? {});
+  const md = langs.voice && langs.voice !== langs.source ? translatedScriptFile(projectDir, langs.voice) : path.join(projectDir, "script.md");
+  const blocks = narrationFromMarkdown(fs.readFileSync(md, "utf8"));
+  if (blocks.length !== files.length) throw new Error("The script changed since the voice was made. Make the voice again on the Voice and music tab.");
+  const words = JSON.parse(fs.readFileSync(sttFile, "utf8")).words ?? [];
+  onProgress({ step: "joining" });
+  // where each block started in the old narration: the blocks and the old clips' sound, in order
+  const sj = path.join(projectDir, "script.json");
+  const script = fs.existsSync(sj) ? JSON.parse(fs.readFileSync(sj, "utf8")) : null;
+  const after = insertAfter(blocks, script);
+  const oldStart = [];
+  let t = 0;
+  const oldItems = [];
+  for (let i = 0; i < files.length; i++) {
+    oldItems.push({ block: i, file: files[i] });
+    for (const x of info.inserts ?? []) if (after[x.slot] === i) oldItems.push({ seconds: x.end - x.start });
+  }
+  for (let k = 0; k < oldItems.length; k++) {
+    const it = oldItems[k];
+    if (it.block !== undefined) oldStart[it.block] = round3(t);
+    t += (it.file ? await duration(it.file, env) : it.seconds) + PAUSE_SECONDS;
+  }
+  const blockOf = (time) => {
+    let b = 0;
+    for (let i = 0; i < oldStart.length; i++) if (time >= oldStart[i] - 0.001) b = i;
+    return b;
+  };
+  const vo = path.join(audioDir, "vo.mp3");
+  const { items, blockAt, inserts, tail } = await withInserts({ projectDir, blocks, files, audioDir, env });
+  const { offsets } = await joinBlocks(items, `${vo}.part.mp3`, { env });
+  fs.renameSync(`${vo}.part.mp3`, vo);
+  const shift = (time) => {
+    const b = blockOf(time);
+    return round3(time - oldStart[b] + offsets[blockAt[b]]);
+  };
+  const moved = words.map((w) => ({ ...w, start: shift(w.start), end: round3(w.end - w.start + shift(w.start)) }));
+  fs.writeFileSync(sttFile, JSON.stringify({ words: moved }, null, 2) + "\n");
+  onProgress({ step: "mixing" });
+  const bgm = info.music && fs.existsSync(path.join(audioDir, info.music)) ? path.join(audioDir, info.music) : null;
+  const m = await mix({ vo, bgm, out: path.join(audioDir, "vo_bgm.mp3"), env });
+  const placed = inserts.map((x) => ({ ...x.call, start: offsets[x.at], end: round3(offsets[x.at] + x.seconds) }));
+  const next = { ...info, ...m, inserts: placed, endScreen: tail ? { start: offsets[tail.at], seconds: tail.seconds } : null };
+  fs.writeFileSync(infoFile, JSON.stringify(next, null, 2) + "\n");
+  return { info: next, shift };
 }

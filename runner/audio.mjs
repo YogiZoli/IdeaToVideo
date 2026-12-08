@@ -159,3 +159,47 @@ export async function clipAudio(video, out, env = process.env) {
   }
   return { file: out, seconds: Math.round(seconds * 1000) / 1000 };
 }
+
+// ---- the speech in a clip (first video fixes, part 7, DECISIONS 212) ----------------------------
+// Zoltan, 2026-12-07: "An avatar clip is trimmed to the speech: no silent part with a moving head."
+// A HeyGen clip often ends with seconds of silence. silencedetect finds where the talk starts and
+// ends; a little air is kept before and after.
+export const SPEECH = { noise: "-35dB", min: 0.4, before: 0.15, after: 0.35 };
+const r3s = (x) => Math.round(x * 1000) / 1000;
+
+/** The speech of a clip from silencedetect's output: { start, end, total, trimmed }, null when it is all silence. Pure. */
+export function speechSpanFrom(stderr, total, { before = SPEECH.before, after = SPEECH.after } = {}) {
+  const starts = [...String(stderr).matchAll(/silence_start:\s*(-?[\d.]+)/g)].map((m) => Math.max(0, Number(m[1])));
+  const ends = [...String(stderr).matchAll(/silence_end:\s*([\d.]+)/g)].map((m) => Number(m[1]));
+  const silences = starts.map((from, i) => ({ from, to: Math.min(total, ends[i] ?? total) }));
+  let talkStart = 0;
+  let talkEnd = total;
+  if (silences.length && silences[0].from <= 0.05) talkStart = silences[0].to;
+  if (silences.length && silences[silences.length - 1].to >= total - 0.05) talkEnd = silences[silences.length - 1].from;
+  if (talkEnd - talkStart < 0.2) return null;
+  const start = r3s(Math.max(0, talkStart - before));
+  const end = r3s(Math.min(total, talkEnd + after));
+  return { start, end, total: r3s(total), trimmed: start > 0.05 || total - end > 0.05 };
+}
+
+/** Where the talk in a clip or a piece of audio starts and ends. */
+export async function speechSpan(file, env = process.env) {
+  const total = await duration(file, env);
+  const { ffmpeg } = bins(env);
+  const { err } = await run(ffmpeg, ["-hide_banner", "-nostats", "-i", file, "-vn", "-af", `silencedetect=noise=${SPEECH.noise}:d=${SPEECH.min}`, "-f", "null", "-"]);
+  return speechSpanFrom(err, total);
+}
+
+/**
+ * The clip cut to its speech, picture and sound, written to `out` (an .mp4; a .part file first, so
+ * a half file never looks finished). Returns { file, span }: the clip itself when there is nothing
+ * to cut or it has no speech at all.
+ */
+export async function trimToSpeech(clip, out, env = process.env) {
+  const span = await speechSpan(clip, env);
+  if (!span?.trimmed) return { file: clip, span };
+  const part = `${out}.part`;
+  await ffmpegRun(["-ss", String(span.start), "-i", clip, "-t", String(r3s(span.end - span.start)), "-c:v", "libx264", "-preset", "veryfast", "-crf", "18", "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "192k", "-movflags", "+faststart", "-f", "mp4", part], env);
+  fs.renameSync(part, out);
+  return { file: out, span };
+}

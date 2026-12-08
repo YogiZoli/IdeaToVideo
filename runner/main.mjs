@@ -26,10 +26,10 @@ import { downloadPreview } from "./providers/tts/elevenlabs.mjs";
 import { sentenceTable } from "./timing/sentences.mjs";
 import { lintAndCheck } from "./gates/build/index.mjs";
 import { renderVideo } from "./gates/render/index.mjs";
-import { makeVoice, makeMusic, musicPath, voiceSample, setMusic, VOICE_PROVIDERS } from "./gates/voice/index.mjs";
+import { makeVoice, makeMusic, musicPath, voiceSample, setMusic, rejoinVoice, VOICE_PROVIDERS } from "./gates/voice/index.mjs";
 import * as heygen from "./providers/avatar/heygen.mjs";
 import { keywordIdeas, deepResearch } from "./providers/research/vidiq.mjs";
-import { avatarPlan, makeAvatar, removeAvatar, setLayout } from "./gates/avatar/index.mjs";
+import { avatarPlan, makeAvatar, removeAvatar, setLayout, trimAvatarClips, removeAvatarClip, shiftAvatar, currentAvatar } from "./gates/avatar/index.mjs";
 import { costEstimateUsd, DEFAULT_PROMPT as MUSIC_PROMPT } from "./providers/music/elevenlabs.mjs";
 import { makeScenes, saveScenes, refillScene, sceneRows, simpleScenes, estimateScenes, estimateFill } from "./gates/scenes/index.mjs";
 import { estimateUsd, usdText } from "./providers/prices.mjs";
@@ -61,7 +61,7 @@ import { listPacks, importPack, exportPack, removePack, writeState as writePackS
 import { loadLibrary, footageDir, addClip, updateClip, removeClip, setMode as setFootageMode, MODES as FOOTAGE_MODES, MAX_CLIP_SECONDS } from "./footage/library.mjs";
 import { describeClip } from "./footage/describe.mjs";
 import { loadSegments, addSegment, removeSegment, markUsed, segmentsDir, incomingName, SEGMENT_MAX_SECONDS, SEGMENT_TEXT_MAX } from "./cta/segments.mjs";
-import { TEMPERATURES, SLOTS, PLACES_FOR_COUNT } from "./cta/catalog.mjs";
+import { TEMPERATURES, SLOTS, PLACES_FOR_COUNT, keywordInfo } from "./cta/catalog.mjs";
 import { galleryCards, STYLE_NOTE } from "./brand/gallery.mjs";
 import { cardFromTokens } from "./brand/tokens.mjs";
 import { loadDictionary, saveDictionary, dictionaryData, checkAll } from "./gates/script/dictionary.mjs";
@@ -1434,8 +1434,12 @@ const commands = {
 
   "avatar-preview": async ({ url }) => ({ file: await heygen.cachePreview({ url, dir: path.join(dataDir(), "avatar-previews") }) }),
 
-  "avatar-plan": async ({ projectDir, engine }) => {
-    const plan = await avatarPlan(projectDir);
+  "avatar-plan": async ({ projectDir, identityDir, engine }) => {
+    const library = identityDir ? loadSegments(identityDir).map((x) => ({ id: x.id, keyword: x.keyword, name: x.name, seconds: x.seconds, source: x.source, file: path.join(segmentsDir(identityDir), x.file) })) : [];
+    const plan = await avatarPlan(projectDir, { identityDir, library });
+    // the Identity's own look comes first, listed or not (a look made long ago in HeyGen, DECISIONS 212)
+    const ra = identityDir ? (loadProject(projectDir).recipe ?? loadRecipe(identityDir))?.avatar : null;
+    plan.recipeLook = ra?.lookId ? { lookId: ra.lookId, name: ra.name ?? null, engine: ra.engine ?? null } : null;
     let account = null;
     try {
       account = await heygen.balance({ apiKey: key() });
@@ -1471,6 +1475,61 @@ const commands = {
       appendLog(projectDir, `avatar: failed, ${e.message}`);
       throw e;
     }
+  },
+
+  // Clips made over a whole scene, cut to the words on this computer (free, DECISIONS 212).
+  "avatar-trim": async ({ projectDir }) => {
+    const r = await trimAvatarClips(projectDir);
+    previewStale(projectDir);
+    appendLog(projectDir, `avatar: cut to the words, ${r.trimmed.map((t) => `${t.name} ${t.from}s to ${t.to}s`).join(", ") || "nothing to cut"}`);
+    return r;
+  },
+  // One avatar clip out, the others stay.
+  "avatar-remove-clip": async ({ projectDir, name }) => {
+    const avatar = removeAvatarClip(projectDir, String(name ?? ""));
+    let project = loadProject(projectDir);
+    if (!avatar) project = setGate(project, "avatar", { state: "skipped" });
+    saveProject(projectDir, project);
+    previewStale(projectDir);
+    appendLog(projectDir, `avatar: the ${name} clip removed`);
+    return { avatar, gate: loadProject(projectDir).gates.avatar };
+  },
+  // Another ready clip at a comment-call place, or none (segmentId null): the
+  // narration is joined again around it, no new reading, free (DECISIONS 212).
+  "cta-clip-set": async ({ projectDir, identityDir, slot, segmentId }) => {
+    const sj = path.join(projectDir, "script.json");
+    const script = JSON.parse(fs.readFileSync(sj, "utf8"));
+    const calls = script.segmentCalls ?? [];
+    const at = calls.findIndex((c) => c.slot === slot);
+    if (at < 0) throw new Error("This place has no clip to change.");
+    const vo = path.join(projectDir, "audio", "vo.mp3");
+    const before = currentAvatar(projectDir);
+    const fits = !!before && fs.existsSync(vo) && before.voBytes === fs.statSync(vo).size;
+    const segDir = path.join(projectDir, "segments");
+    const drop = () => {
+      if (fs.existsSync(segDir)) for (const f of fs.readdirSync(segDir)) if (f.startsWith(`${slot}.`)) fs.rmSync(path.join(segDir, f), { force: true });
+    };
+    const was = calls[at];
+    if (segmentId) {
+      const seg = loadSegments(identityDir).find((x) => x.id === segmentId);
+      if (!seg) throw new Error("This clip is no longer in the Identity's clips.");
+      drop();
+      fs.mkdirSync(segDir, { recursive: true });
+      const file = `segments/${slot}${path.extname(seg.file)}`;
+      fs.copyFileSync(path.join(segmentsDir(identityDir), seg.file), path.join(projectDir, file));
+      calls[at] = { ...was, keyword: seg.keyword, temperature: keywordInfo(seg.keyword)?.temperature ?? was.temperature, segmentId: seg.id, name: seg.name, file, seconds: seg.seconds, text: seg.text ?? null };
+      markUsed(identityDir, [seg.id]);
+    } else {
+      drop();
+      calls.splice(at, 1);
+    }
+    writeAtomic(sj, JSON.stringify({ ...script, segmentCalls: calls }, null, 2) + "\n");
+    const r = await logged(projectDir, "comment call: joining the narration again", () => rejoinVoice({ projectDir, onProgress: (p) => emit({ event: "progress", ...p }) }));
+    sentenceTable(projectDir);
+    if (fits) shiftAvatar(projectDir, r.shift);
+    previewStale(projectDir);
+    appendLog(projectDir, segmentId ? `comment call ${slot}: ${was.keyword} clip replaced by ${calls[at].keyword} (${calls[at].name ?? segmentId}), narration joined again` : `comment call ${slot}: the ${was.keyword} clip taken out, narration joined again`);
+    return { segmentCalls: calls, seconds: r.info.seconds };
   },
 
   // A new place, size or style for the clips already made (no HeyGen cost).
