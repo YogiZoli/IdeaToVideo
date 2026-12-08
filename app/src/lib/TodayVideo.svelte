@@ -9,7 +9,7 @@
   import type { AppState, ProjectSummary } from "./api";
   import { runner, playlistGuide } from "./api";
   import { nextVideo, type TabId } from "./tabs";
-  import { pickNext, lessonLine, stepSentence, stepButton } from "./nextStep";
+  import { pickNext, lessonLine, stepSentence, stepButton, goalLine } from "./nextStep";
   import { EDITOR } from "./pages";
 
   let { app, openProject, openVideoAt = (d) => openProject(d), videos, goto = () => {}, label = "Today's video" }: { app: AppState; openProject: (dir: string) => void; openVideoAt?: (dir: string, tab: TabId) => void; videos: () => void; goto?: (id: string) => void; label?: string } = $props();
@@ -19,6 +19,8 @@
   let hasRecipe = $state<boolean | null>(null);
   // is there keyword research to plan from? Then "Plan a playlist" opens the Planner, else Keyword Research
   let hasResearch = $state(false);
+  // the Identity's goal (DECISIONS 207): undefined while it loads, null when there is none
+  let goal = $state<unknown>(undefined);
   onMount(async () => {
     try {
       list = (await runner<{ projects: ProjectSummary[] }>("list-projects", { projectsDir: app.projectsDir })).projects.filter(ofThisApp);
@@ -32,7 +34,13 @@
       hasRecipe = null;
     }
     hasResearch = !!(await playlistGuide(app.projectsDir).catch(() => null))?.research;
+    try {
+      goal = (await runner<{ goal: unknown }>("goal-state", { channel: app.config?.channel ?? null })).goal ?? null;
+    } catch {
+      goal = undefined; // unknown: say nothing
+    }
   });
+  const goalNote = $derived(goalLine(goal, EDITOR));
   const heygen = $derived(!!app.keys["heygen"]);
   // RecCut: the step label of its tabs, as before
   const old = $derived(EDITOR && list ? nextVideo(list, heygen) : null);
@@ -92,6 +100,9 @@
     </section>
   </div>
 {/if}
+{#if goalNote}
+  <p class="wrap quiet" id="sec-goal-line"><button type="button" class="link" onclick={() => goto("goal")}>{goalNote}</button>: what every video asks the viewer to do, with its link.</p>
+{/if}
 
 <style>
   .wrap { padding: 24px 24px 0; max-width: 900px; margin: 0 auto; }
@@ -100,6 +111,7 @@
   .label { font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted-foreground); }
   h1 { margin: 0; font-size: 22px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .big { flex: none; font-size: 16px; padding: 10px 22px; }
+  .quiet { margin: 0 auto; padding-top: 10px; font-size: 13px; color: var(--muted-foreground); }
   .hint { margin: 0; font-size: 13px; color: var(--muted-foreground); }
   .link { border: none; background: none; padding: 0; color: var(--primary); text-decoration: underline; cursor: pointer; font-size: inherit; font-family: inherit; min-height: 0; }
 </style>

@@ -154,3 +154,17 @@ test("one playlist: its name is said; all done: plan the next one", () => {
   for (const v of one[0].videos) Object.assign(v, { gates: gates(5), rendered: true, upload: { videoId: "abcdefghijk" } });
   assert.match(playlistsNext({ research: null, playlists: one }, false).text, /Plan the next playlist/);
 });
+
+test("Today: an Identity with no goal gets one quiet line, never a block (DECISIONS 207)", async () => {
+  const { goalLine, GOAL_LINE } = await import("../../app/src/lib/nextStep.ts");
+  assert.equal(goalLine(null), GOAL_LINE);
+  assert.equal(goalLine(undefined), null, "nothing while it loads");
+  assert.equal(goalLine({ kind: "subscribe" }), null, "a goal: no line");
+  assert.equal(goalLine(null, true), null, "RecCut has no goal");
+  assert.deepEqual(placeOf("goal", false), { menu: "identity", page: "goal" });
+  const fs = await import("node:fs");
+  const today = fs.readFileSync(new URL("../../app/src/lib/TodayVideo.svelte", import.meta.url), "utf8");
+  assert.match(today, /goalLine\(goal/);
+  assert.match(today, /goto\("goal"\)/);
+  assert.doesNotMatch(today, /goalLine[^\n]*disabled/, "the line disables nothing");
+});

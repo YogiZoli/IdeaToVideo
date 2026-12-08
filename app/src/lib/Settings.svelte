@@ -38,6 +38,7 @@
   import CtaWizard from "./cta/CtaWizard.svelte";
   import CtaPage from "./cta/CtaPage.svelte";
   import ChannelWizard from "./channelwizard/ChannelWizard.svelte";
+  import GoalPage from "./goal/GoalPage.svelte";
   import FootagePage from "./footage/FootagePage.svelte";
   import ScenesPage from "./scenes/ScenesPage.svelte";
   import ScenesWizard from "./scenes/ScenesWizard.svelte";
@@ -165,7 +166,7 @@
     else subId = s.id;
   }
   // the page's save button and its "run setup again": only where that part has fields
-  const NO_SAVE: PageId[] = ["recipe", "look", "motion", "footage", "scenes", "transfer", "plan", "research", "planner", "health", "courses", "thumbnail", "legal"];
+  const NO_SAVE: PageId[] = ["recipe", "goal", "look", "motion", "footage", "scenes", "transfer", "plan", "research", "planner", "health", "courses", "thumbnail", "legal"];
   const hasFields = $derived(!NO_SAVE.includes(pageId) && !(pageId === "connections" && sub !== "ai"));
 
   let dupName = $state(untrack(() => copyName(app.identity?.name ?? "", app.identities.map((i) => i.name))));
@@ -185,6 +186,17 @@
     saved(s);
     reset(s);
     message = s.notice ? `${text} ${s.notice}` : text;
+  }
+
+  // the old Landing page fields moved into the Identity's goal (DECISIONS 207): cleared once
+  async function goalMoved() {
+    try {
+      const s = await persist({ ...config, channel: { ...config.channel, landingUrl: null, ctaText: null } });
+      saved(s);
+      reset(s);
+    } catch (e) {
+      error = errorText(e);
+    }
   }
 
   async function persist(c: Config = config): Promise<AppState> {
@@ -340,6 +352,7 @@
         <p class="hint">13 questions, one per screen, for this Identity. At the end you have name and handle ideas, the channel's texts, banner and logo image prompts and a checklist, all to copy, and your Evergreen Traffic Card for the Playlist Planner. It never changes anything on YouTube: you paste the texts in yourself. Your answers are kept, so you can stop and come back.</p>
         <div class="row"><button type="button" class="primary" disabled={busy} onclick={() => { message = ""; channelWizard = true; }}>Open YouTube Brand Channel Wizard</button></div>
       </section>
+      <p class="hint">Your link and what viewers get there: <button type="button" class="link" onclick={() => openPage("goal")}>Identity, Goal</button>. Every video uses it by itself.</p>
     {/if}
 
     {#if page.steps.length && pageId !== "look" && (hasFields || pageId === "research")}
@@ -468,6 +481,8 @@
     {:else if pageId === "channel"}
       <p class="hint">The wizard above fills these fields for you. Or write them yourself, then Save settings.</p>
       <TrafficCard bind:config />
+    {:else if pageId === "goal"}
+      <GoalPage {app} onmoved={goalMoved} goto={(id) => openPage(id as PageId)} />
     {:else if pageId === "recipe"}
       <!-- Identity, Recipe (DECISIONS 202): the recipe, then folded what every video of it also
            uses: the comment calls (was Wizards, CTA) and the words (was Identity, Dictionary) -->

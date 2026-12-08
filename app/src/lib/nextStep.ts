@@ -192,3 +192,10 @@ export function playlistsNext(g: Guide | null, hasHeygen: boolean, slug = ""): {
   const where = playlists.length === 1 ? "" : `, playlist ${pick.video.series!.courseTitle}`;
   return { text: `${count} ${count === 1 ? "video is" : "videos are"} ready under ONE Video, in ${lists}. Next: ${stepSentence(pick.step, pick.video.series)}${where}.`, dir: pick.video.dir, step: pick.step, button: stepButton(pick.step, pick.video.series) };
 }
+
+/** Today's quiet line for an Identity with no goal (DECISIONS 207). `goal`: undefined while it
+ *  loads, null when there is none. It never blocks: a video is still made without one. */
+export const GOAL_LINE = "Set the goal of this Identity";
+export function goalLine(goal: unknown, editor = false): string | null {
+  return !editor && goal === null ? GOAL_LINE : null;
+}

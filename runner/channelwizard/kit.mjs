@@ -222,7 +222,8 @@ export function fieldsFrom(a = {}, channel = {}, texts = {}) {
   add("brandVoice", "Brand Voice", own("voiceText", voiceText(a)), true);
   add("profile", "Channel Profile", own("profileText", profileOf(a)), true);
   add("youtubeUrl", "YouTube channel", url(a.youtube));
-  add("landingUrl", "Landing page", url(a.gift) || url(a.course) || url(a.site));
+  // The links no longer fill a landing page field: the Identity's goal holds the one link a video
+  // points to, and Identity, Goal offers the gift, the course or the site (DECISIONS 207).
   if (LANGUAGE_NAMES[a.lang]) add("contentLanguage", "Content language", a.lang);
   return out;
 }

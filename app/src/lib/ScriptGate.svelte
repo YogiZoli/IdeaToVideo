@@ -12,12 +12,13 @@
   import Progress from "./Progress.svelte";
   import DictionaryFindings from "./brand/DictionaryFindings.svelte";
   import VideoCalls from "./cta/VideoCalls.svelte";
+  import VideoGoal from "./goal/VideoGoal.svelte";
   import Packaging from "./Packaging.svelte";
   import LanguagesPanel from "./LanguagesPanel.svelte";
   import HumanizeSlider from "./HumanizeSlider.svelte";
   import StepModel from "./StepModel.svelte";
   import { llmFor } from "./llm";
-  import type { AppState, Gate, CtaProfile, CtaSlot } from "./api";
+  import type { AppState, Gate, CtaProfile, CtaSlot, VideoGoalState } from "./api";
   import { runner, onProgress, errorText } from "./api";
   import { pendingHeygen, makeHeygenClip, priceText } from "./cta/clips";
   import { running } from "./work.svelte";
@@ -39,6 +40,7 @@
     openPage,
     pasteFirst = false,
     scriptApproved = null,
+    goal = null,
   }: {
     app: AppState;
     dir: string;
@@ -53,11 +55,13 @@
     changed: () => Promise<void>;
     saved: (s: AppState) => void;
     goto?: (t: "voice" | "research") => void;
-    openPage?: (page: "cta" | "connections" | "avatar") => void;
+    openPage?: (page: "cta" | "connections" | "avatar" | "goal") => void;
     /** the recipe says a pasted text is a finished script: the paste box opens first (DECISIONS 193) */
     pasteFirst?: boolean;
     /** the user approved this script by hand (project.json `scriptApproved`) */
     scriptApproved?: { at: string } | null;
+    /** the video's goal: its own or the Identity's (DECISIONS 207) */
+    goal?: VideoGoalState | null;
   } = $props();
 
   const COMMANDS = ["write-script", "save-script"];
@@ -188,6 +192,7 @@
   </div>
 
   <VideoCalls {app} bind:own={ownCalls} used={calls} disabled={locked} {openPage} />
+  <VideoGoal {app} {dir} info={goal} disabled={locked} {changed} openPage={(p) => openPage?.(p as "goal")} />
 
   <details class="angle">
     <summary>Your own angle and natural voice <span class="hint">(optional{angle.trim() ? ", angle added" : ""}{humanize !== "off" ? `, natural voice ${humanize}` : ""})</span></summary>

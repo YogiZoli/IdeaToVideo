@@ -1,10 +1,22 @@
 # STATUS: IdeaToVideo
 
-Frissítve: 2026-12-07 (thumbnail 429 javítás, DECISIONS 206; a következő lépés mindig látszik, DECISIONS 203 és 204, Phase 11 2. tétel kész; az új menü, DECISIONS 202; sorrend: előbb a napi használat, DECISIONS 201; stratégia, DECISIONS 199 és 200)
+Frissítve: 2026-12-08 (az Identity célja, DECISIONS 207 és 208; thumbnail 429 javítás, DECISIONS 206; a következő lépés mindig látszik, DECISIONS 203 és 204, Phase 11 2. tétel kész; az új menü, DECISIONS 202; sorrend: előbb a napi használat, DECISIONS 201; stratégia, DECISIONS 199 és 200)
 
 End goal: helyben telepíthető asztali app, ami egy YouTube videót végigvisz ötlettől kész MP4-ig, a user saját gépén és kulcsaival, a HyperFrames motorral és a teljes HyperFrames registry katalógussal (234 komponens, DECISIONS 130).
 
 Fázisok (PRD 13): 0 pipeline Node-ra (**kész**) · 1 Tauri váz, onboarding, config és kulcstár, LLM (**kész, PR #2**) · 2 teljes menet a UI-ban (**kész, 2026-10-06, PR a main felé, merge-ölve**) · 3 pilot (**kész, 2026-10-07, PR #5**) · 4 kiadás (README kész; a többi később).
+
+## Now (2026-12-08, az Identity célja, DECISIONS 207 és 208, Phase 11)
+
+- **Hol állítod be:** Identity, Goal (a Recipe után). Négy fajta: Free lead magnet, Paid offer, Affiliate link, Just subscribe. Mezők: a neve a saját szavaiddal, a link, egy mondat arról, mit kap a néző, és egy nem kötelező komment kulcsszó (a 15 CTA kulcsszó közül). Egy kattintással kitölthető abból, ami már megvan: a YouTube Channel varázsló ajándék, kurzus vagy weboldal linkje, a régi Landing page mezők, egy komment hívás ajánlata. Alatta élőben látszik a leírás első sora és a rögzített komment.
+- **Minden videó magától használja:** a forgatókönyv utolsó hívása a cél hívása (link soha nem hangzik el), a leírás első sora a cél linkje, a Publishing Cardon új rögzített komment van másolásra készen (a Your video fülön Copy gombbal), a comments.txt megmondja, melyik kulcsszóra mit válaszolj. Affiliate esetén a leírásban és a kommentben: "Affiliate link: I may earn a commission."
+- **Egy videónak lehet saját célja:** a Script fülön, egy helyen ("Set a goal for this video", "Use the Identity's goal"). Nélküle az Identity célja él.
+- **Átköltözés:** a régi Landing URL és "What viewers get there" egyszer átkerül a célba (free lead magnet), a Landing page mezők eltűntek a YouTube Channel oldalról, egy sor mutat az Identity, Goal oldalra. A régi videók működnek tovább.
+- **Today:** cél nélküli Identitynél egy csendes sor: "Set the goal of this Identity". Semmit nem blokkol, a videó cél nélkül is elkészül.
+- **ZG C2C rögzített komment (mockban, a teszt linkkel):** "Get the free GoHighLevel starter checklist: https://zoltangero.com/ghl-checklist" és alatta "The first ten things to set up in GoHighLevel, in order. Or comment CHECKLIST and I'll send you the link." A valódi linket és mondatot Zoltán írja be az Identity, Goal oldalon.
+- **Új sorrend (DECISIONS 208):** a kézi tesztek és javításaik után 1. a cél (kész), 2. Instagram, 3. Night shift a forgatókönyv kapuval, 4. felhős render. A zenei hangulatok a "Later" listára kerültek.
+- **Tesztek:** `npm test` 796 teszt, 793 jó, 0 hiba; `npm run check` 0 hiba; `cargo test` 53 jó. Kód: `runner/goal/`, `app/src/lib/goal/`.
+- **Következő lépés:** a kézi tesztek javításai (`reports/prompts/ITV-first-video-fixes-prompt.md`), utána Phase 11 Instagram tétele.
 
 ## Now (2026-12-07, Make thumbnails és a 429, DECISIONS 206)
 

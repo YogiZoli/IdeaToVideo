@@ -9,6 +9,7 @@ import { fileURLToPath } from "node:url";
 import { chat, extractJson } from "../../providers/llm.mjs";
 import { validate, loadSchema } from "../../schema/validate.mjs";
 import { humanizeScript, LEVELS } from "./humanize.mjs";
+import { goalData } from "../../goal/index.mjs";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const WORDS_PER_MINUTE = 150;
@@ -45,7 +46,9 @@ Count before you answer.
 // notes: the creator's own notes or cleaned transcript, turned into the script
 // and never added to (docs/BUILD_PLAN.md phase 3). research: an approved brief
 // (research/index.mjs briefForScript), the only place new facts may come from.
-export function buildData({ topic, brief = {}, channel = {}, language, targetLengthMin, format = "long", keyword, dictionary = null, commentCalls = [], angle = null, seed = null, bridge = null, styleNote = null, notes = null, research = null }) {
+// goal: what the viewer should do after the video (goal/index.mjs, DECISIONS 207),
+// its kind, name and what it gets, never its link; its calls are already in commentCalls.
+export function buildData({ topic, brief = {}, channel = {}, language, targetLengthMin, format = "long", keyword, dictionary = null, commentCalls = [], angle = null, seed = null, bridge = null, styleNote = null, notes = null, research = null, goal = null }) {
   const calls = (commentCalls ?? []).map((c) => ({ place: c.slot, keyword: c.keyword, temperature: c.temperature, ...(c.offer ? { offer: c.offer } : { gets: c.gets }) }));
   const cta = null;
   const data = {
@@ -65,6 +68,7 @@ export function buildData({ topic, brief = {}, channel = {}, language, targetLen
   };
   if (format === "short") data.format = "short 9:16";
   if (calls.length) data.commentCalls = calls;
+  if (goal) data.goal = goalData(goal);
   const own = String(angle ?? "").trim().slice(0, 1500);
   if (own) data.ownAngle = own;
   const written = String(notes ?? "").trim().slice(0, NOTES_MAX);
@@ -296,7 +300,9 @@ export async function writeScript({ llm, input, onProgress = () => {} }) {
     script.own = { ...script.own, bridge: input.bridge.close ?? null };
   }
   if (data.commentCalls) script.commentCalls = data.commentCalls.map((c) => ({ slot: c.place, keyword: c.keyword, temperature: c.temperature, gets: c.gets ?? null, offer: c.offer ?? null }));
-  // For the publishing data next to the video (gates/render/publish.mjs).
-  script.publishing = { searchKeyword: data.keyword, landingUrl: input.brief?.cta?.landingUrl || input.channel?.landingUrl || null, nextVideo: data.nextVideo, playlist: data.playlist?.title ?? data.playlist?.name ?? null };
+  // For the publishing data next to the video (gates/render/publish.mjs). The goal the script
+  // was written for is kept with it; the card reads the goal again when the video is rendered.
+  const goal = input.goal ?? null;
+  script.publishing = { searchKeyword: data.keyword, landingUrl: goal?.url || input.brief?.cta?.landingUrl || (input.goal === undefined ? input.channel?.landingUrl : null) || null, nextVideo: data.nextVideo, playlist: data.playlist?.title ?? data.playlist?.name ?? null, ...(goal ? { goal } : {}) };
   return { script, markdown: renderMarkdown(script), words: wordCount(script), data, humanize: level, humanizeNote };
 }
