@@ -431,17 +431,18 @@ Phase 10 is done. Next: Zoltan tries a Khmer Short with the Azure voice in the i
 
 Zoltan's goal: publish every day with full confidence, always knowing the next step, making only strategic
 decisions. One channel, one goal. Items in order; each one is its own session. Order changed the same day (DECISIONS 201):
-daily use first, new builds later.
+daily use first, new builds later. Order changed again on 2026-12-08 (DECISIONS 208): the goal, Instagram, the Night shift, cloud render.
 
 | Item | What | Status |
 |---|---|---|
 | 1 | **Menu.** Identity is the main menu (Recipe, YouTube Channel, Voice and avatar, Footage, Manage Identity); Wizards keeps Design, Motion, Scenes; Home becomes Today (Today's video, latest videos, the Night shift card as it is); the recipe's Direction choice leaves, one line points to RecCut. Prompt: `reports/prompts/ITV-menu-prompt.md`. Done 2026-12-07 (DECISIONS 202): old page ids land through `OLD_PAGES` and `placeOf` in `app/src/lib/pages.ts`. | done |
 | 2 | **The next step is always obvious, above all Keyword Research to Playlist.** Keyword Research, Planner, the created videos and Today's video lead the user by themselves: every page ends with one main next button and says where its result went; a first time guide; the ZG C2C case (22 prepared GoHighLevel videos with no script) must read as "next: write the script of lesson 1". Ad hoc single videos stay. Prompt: `reports/prompts/ITV-next-step-prompt.md`. Done 2026-12-07 (DECISIONS 203, 204): the logic is `app/src/lib/nextStep.ts`, the guide over the Playlist pages, one Next card per page, the playlist overview on ONE Video, `scriptApproved` in `project.json` (set only by the Script tab's Approve). | done |
 | | **Pause: daily production runs by hand** on items 1 and 2 before anything below starts (DECISIONS 201). | |
-| 3 | **Night shift with the script approved gate.** The Night shift takes only videos whose script Zoltan approved; Shorts first. | later |
-| 4 | **Cloud render.** One measured test render (HyperFrames' official cloud on HeyGen, and boat.dev), then a render adapter with a swappable provider; the computer can be off after the upload. Not Railway, not Tella. Not urgent. | later |
-| 5 | **The Identity's goal.** One goal field (affiliate link, offer or lead magnet) used by the CTA, the Publishing Card and the pinned comment. | later |
-| 6 | **Instagram track.** The Short's Publishing Card gets an Instagram caption and a comment keyword; the same 9:16 master for a Trial Reel. With the other new builds (Instagram Profile Builder v2, lead magnets, more music moods). | later |
+| | **Hand made tests and their fixes** (`reports/prompts/ITV-first-video-fixes-prompt.md`): Zoltan makes the first videos by hand, the fixes they show come first. | |
+| 3 | **The Identity's goal.** One goal per Identity in `<identity>/goal.json` (free lead magnet, paid offer, affiliate link or just subscribe; a name, the link, what the viewer gets, an optional comment keyword), on Identity, Goal. Every video uses it by itself: the script's last call, the description's first link, the Publishing Card's new pinned comment, the keyword replies in comments.txt. A video may set its own on its Script tab. The old Settings landing page fields moved into it once. Prompt: `reports/prompts/ITV-identity-goal-prompt.md`. Done 2026-12-08 (DECISIONS 207, 208): `runner/goal/`, `app/src/lib/goal/`. | done |
+| 4 | **Instagram track.** The Short's Publishing Card gets an Instagram caption and a comment keyword; the same 9:16 master for a Trial Reel. With the Instagram Profile Builder v2 and lead magnets. | next |
+| 5 | **Night shift with the script approved gate.** The Night shift takes only videos whose script Zoltan approved; Shorts first. Prompt: `reports/prompts/ITV-night-shift-prompt.md`. | later |
+| 6 | **Cloud render.** One measured test render (HyperFrames' official cloud on HeyGen, and boat.dev), then a render adapter with a swappable provider; the computer can be off after the upload. Not Railway, not Tella. Not urgent. | later |
 
 ## Later (Zoltan's list, 2026-11-05, nothing of it is built)
 
@@ -451,13 +452,14 @@ In the order he liked them. Each one starts only when he says so.
 2. **Morning list across Identities.** On top of Home, instead of Today's video: one row per Identity with what waits. A click switches to that Identity. Reuses the runner's `channel-board`.
 3. **A documentary style for recordings,** the app's own preset, chosen once in Kind of recording, so editing stays one button. Never separate tool buttons. Built from its own spec, not from any skill. Real material found online is allowed for it (DECISIONS 179).
 
+4. **More music moods.** Moved here from Phase 11 on 2026-12-08 (DECISIONS 208): it waits until Zoltan asks for it.
+
 **Not for this app, or not now:** the numbers of published videos and the check before publishing belong to the PDT, and publishing regularly comes first. A cost and time log: later. A learning style: not needed for now.
 
 ## Next step
 
-Pause: Zoltan makes videos by hand every day on items 1 and 2 (DECISIONS 201), starting with the ZG C2C GoHighLevel
-playlists from Today ("Write the script of lesson 1"). Nothing new is built until that runs. After the pause: Phase 11,
-item 3, the Night shift with the script approved gate (its prompt is not written yet); it reads `scriptApproved` in `project.json`
-(DECISIONS 203) and takes Shorts first. Cloud render (boat.dev or HeyGen), the Instagram features, lead magnets, the IG
-Profile Builder v2 and the music moods wait (DECISIONS 201; their prompts are ready in `reports/prompts/`). Phase 9
-(macOS build on a Mac) stays open.
+Phase 11, item 4: the Instagram track (the Short's Publishing Card gets an Instagram caption and a comment keyword, the
+same 9:16 master as a Trial Reel). It can read the Identity's goal (`runner/goal/`, DECISIONS 207) for its call and
+its link. Before it, the hand made tests and their fixes (`reports/prompts/ITV-first-video-fixes-prompt.md`) go on.
+Then item 5, the Night shift with the script approved gate (`reports/prompts/ITV-night-shift-prompt.md`), then item 6,
+cloud render. Phase 9 (macOS build on a Mac) stays open.

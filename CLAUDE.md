@@ -26,6 +26,7 @@ It reads IdeaToVideo's settings and Identities folder; only `editor.json` is its
 | `runner/recorded/` | The Recorded engine: words (Whisper), cuts, plan, cursor, cut-out, compose. |
 | `runner/broll/`, `generate/`, `assets/` | B-roll engine, paid generators (Kie AI, HeyGen), free sources, the license ledger (`assets/license.mjs`). |
 | `runner/research/`, `shots/`, `channels/` | Research brief, Shot map, recipes and start of a video, week batch. |
+| `runner/goal/` | The Identity's goal (`<identity>/goal.json`, DECISIONS 207): the script's end call, the description's first link, the pinned comment. A video's own goal is `project.json` `goal`. The window: `app/src/lib/goal/`. |
 | `runner/channelwizard/` | The YouTube Brand Channel Wizard: questions, kit, fields, the Traffic Card (`docs/wizards/brand-channel.md`). |
 | `runner/providers/` | Services: `llm.mjs` (the AI chain), `claude.mjs`, `tts/`, `music/`, `avatar/`, `research/`. |
 | `runner/net.mjs`, `disk.mjs`, `friendly.mjs`, `errorlog.mjs`, `health.mjs` | The reliability layer. Use them, see the rules below. |
@@ -47,7 +48,7 @@ locked recipe (`<identity>/recipe.json`): engine, preset, voice, avatar, music, 
 
 On screen a script video has eight tabs: Research, Script, Voice and music, Scenes, Scene Timing (the code says `shots`, Shot map), Avatar, Preview, Your video.
 The Thumbnail is not one of them: it is on the Publishing menu, for any video, at any time. The top menu (DECISIONS 202), on one row,
-never a third level: the Identity switch, Today, Identity (a dropdown: Recipe, YouTube Channel, Voice and avatar, Footage, Manage Identity),
+never a third level: the Identity switch, Today, Identity (a dropdown: Recipe, Goal, YouTube Channel, Voice and avatar, Footage, Manage Identity),
 Wizards (Design, Motion, Scenes), Playlist (Keyword Research, Playlist Planner, Create Playlist File), ONE Video, Publishing, Settings.
 Nothing hides behind a switch. Today (the code still says `home`) shows Today's video, Latest videos, the Night shift card, "Make a single
 video now" (the ad hoc video), Week batch, and one line "Edit a recording? Open RecCut." What comes next for a video (Today's video, the playlist overview on ONE Video, the Next card at the end of every
