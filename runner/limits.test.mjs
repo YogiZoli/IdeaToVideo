@@ -124,22 +124,23 @@ test("Make thumbnails with no picture quota: one paid call, pictures 2 and 3 not
   };
   const made = [];
   const parts = {
-    brandPicture: async (out) => (made.push(path.basename(out)), fs.writeFileSync(out, "jpg")),
-    compose: async ({ out }) => (fs.writeFileSync(out, "jpg"), { bytes: 3, textRatio: 7, accentRatio: 4.5 }),
+    compose: async ({ out, layout }) => (made.push([path.basename(out), layout]), fs.writeFileSync(out, "jpg"), { bytes: 3, textRatio: 7, accentRatio: 4.5 }),
   };
   const progress = [];
   const started = Date.now();
-  const r = await make({ projectDir: dir, identityDir, apiKey: KEY, fetchImpl, sleep: async () => assert.fail("no waiting for a used-up quota"), onProgress: (p) => progress.push(p), parts });
+  const keys = [{ provider: "gemini", apiKey: KEY }];
+  const r = await make({ projectDir: dir, identityDir, apiKey: KEY, model: "gemini-nano-banana-2.1", keys, fetchImpl, sleep: async () => assert.fail("no waiting for a used-up quota"), onProgress: (p) => progress.push(p), parts });
   assert.ok(Date.now() - started < 5000, "the answer comes within seconds");
   assert.equal(pictureCalls.length, 1, "pictures 2 and 3 are not asked for");
-  assert.deepEqual(made, ["v1-picture.jpg", "v2-picture.jpg", "v3-picture.jpg"]);
+  assert.deepEqual(made, [["v1.jpg", "free"], ["v2.jpg", "free"], ["v3.jpg", "free"]]);
   assert.equal(r.errors.length, 0);
-  assert.ok(r.variants.every((v) => v.model === "brand" && v.withFace === false));
+  assert.ok(r.variants.every((v) => v.model === "brand" && v.withFace === false && v.layout === "free"));
+  assert.ok(r.variants.every((v) => v.fallback?.from === "gemini-nano-banana-2.1" && /no picture quota/.test(v.fallback.why)), "each picture says it was made free, and why");
   const stop = progress.find((p) => p.step === "stopped");
   assert.equal(stop.message, "Picture 1 of 3: Your Gemini key has no picture quota. Turn on billing for this key in Google AI Studio, or pick another picture model.");
-  assert.match(r.note, /no picture quota.*These thumbnails were made free instead, in your Brand's colours/);
+  assert.match(r.note, /no picture quota.*These thumbnails were made free instead, drawn by code in your Brand's colours\. Each one says so, with a button to try/);
   assert.ok(!JSON.stringify(progress).includes(KEY) && !r.note.includes(KEY));
-  assert.match(fs.readFileSync(path.join(dir, "log.txt"), "utf8"), /Gemini stopped at picture 1 \(no picture quota, GenerateRequestsPerDayPerProjectPerModel-FreeTier/);
+  assert.match(fs.readFileSync(path.join(dir, "log.txt"), "utf8"), /Gemini stopped at picture 1 \(no credit or quota, GenerateRequestsPerDayPerProjectPerModel-FreeTier/);
   assert.equal(JOB_WAIT_SECONDS, 60);
 });
 

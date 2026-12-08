@@ -78,3 +78,14 @@ test("after a sleep: nothing said when idle, what to do when a step was running"
   assert.match(wokeText(300, true, true), /goes on now/);
   assert.match(wokeText(300, true, false), /Go on from where it stopped/);
 });
+
+// DECISIONS 214: the thumbnails say what they really do and cost, not the week's planning.
+test("the thumbnails: their own words, the picture model's credit, online", async () => {
+  const { workPlace } = await import("../../app/src/lib/progressInfo.ts");
+  assert.equal(phaseText("thumbnail-make", "ideas"), "The AI is writing the words for the thumbnails");
+  assert.equal(phaseText("week-batch", "ideas"), "The AI is planning the week");
+  assert.match(phaseText("thumbnail-make", "stopped"), /drawn by code/);
+  assert.match(costText("thumbnail-make"), /picture model's credit/);
+  assert.doesNotMatch(costText("thumbnail-make"), /No AI tokens and no credits/);
+  assert.equal(workPlace("thumbnail-make"), "online");
+});

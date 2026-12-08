@@ -22,6 +22,8 @@ export const LICENSES = {
   "kie-terms": "Kie AI terms of use (AI output, see docs/BUILD_PLAN.md)",
   "heygen-terms": "HeyGen terms of use (AI output)",
   "gemini-terms": "Google Gemini terms of use (AI output)",
+  // a thumbnail picture through OpenRouter (DECISIONS 214): OpenRouter's terms and the model maker's
+  "openrouter-terms": "OpenRouter terms of use and the model maker's terms (AI output)",
   "own-generation": "Google Flow (Veo), own generation",
   // RecCut: a lip sync clip the user made from the video's own voice (DECISIONS 184)
   "own-generation-outside": "Own generation, outside tool",
@@ -54,6 +56,8 @@ export const SOURCES = {
   heygen: { label: "HeyGen", licenses: ["heygen-terms"], ai: true },
   // a thumbnail's picture, on the Thumbnail tab's paid choice
   gemini: { label: "Gemini", licenses: ["gemini-terms"], ai: true },
+  // a thumbnail's picture through OpenRouter (Seedream, Qwen Image), DECISIONS 214
+  openrouter: { label: "OpenRouter", licenses: ["openrouter-terms"], ai: true },
   // the manual slot of a shot (docs/BUILD_PLAN.md phase 3): the user's own clip
   flow: { label: "Google Flow (Veo), own generation", licenses: ["own-generation"], ai: true },
   // RecCut: the face bubble made in any outside tool from the exported voice (DECISIONS 184)

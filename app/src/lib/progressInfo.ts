@@ -52,6 +52,19 @@ export function phaseText(command: string, step: string | undefined): string | n
     "bubble-make": "Ordering the avatar bubble at HeyGen",
     "bubble-wait": "HeyGen is making the avatar bubble",
   };
+  // the thumbnails (DECISIONS 214): their own words, the week's "ideas" is another job
+  if (command === "thumbnail-make") {
+    const thumb: Record<string, string> = {
+      ideas: "The AI is writing the words for the thumbnails",
+      repairing: "Fixing the words the AI returned",
+      picture: "Drawing the pictures",
+      retry: "The picture model is busy, trying again",
+      stopped: "The picture model stopped, the rest is drawn by code",
+      cutout: "Cutting you out of your photo, on this computer",
+      compose: "Putting the words on the pictures",
+    };
+    if (thumb[s]) return thumb[s];
+  }
   if (command === "make-template-scenes" && s === "planning") return "The AI is filling the scene templates";
   if (command === "simple-template-scenes" && s === "planning") return "Planning the scenes by rule, no AI";
   if (command === "broll-plan" && s === "planning") return "The AI is choosing where B-roll clips go";
@@ -92,6 +105,8 @@ export function costText(command: string, provider?: string): string {
       return "Uses AI tokens from your AI key (a fraction of a cent). No other credits.";
     case "keyword-ideas":
       return "Uses vidIQ credits from your plan. No AI tokens.";
+    case "thumbnail-make":
+      return "Uses your picture model's credit (you saw the price first) and a fraction of a cent of AI tokens for the words. Made by code: free.";
     case "avatar-looks":
       return "Free: only reads your HeyGen avatar list. No credits.";
     default:
@@ -103,7 +118,7 @@ export function costText(command: string, provider?: string): string {
  * connection, or at a service that keeps working without the app. */
 export function workPlace(command: string): "local" | "online" | "service" {
   if (command === "make-avatar" || command === "segment-make" || command === "broll-make" || command === "recorded-avatar-bubble") return "service";
-  if (["research-make", "broll-plan", "write-script", "make-scenes", "refill-scene", "visual-check", "make-voice", "make-music", "suggest-channel", "packaging-make", "footage-describe", "segment-voice", "keyword-ideas", "avatar-looks", "planner-research", "planner-plan", "planner-outline"].includes(command)) return "online";
+  if (["research-make", "broll-plan", "write-script", "make-scenes", "refill-scene", "visual-check", "make-voice", "make-music", "suggest-channel", "packaging-make", "footage-describe", "segment-voice", "keyword-ideas", "avatar-looks", "planner-research", "planner-plan", "planner-outline", "thumbnail-make"].includes(command)) return "online";
   return "local";
 }
 
