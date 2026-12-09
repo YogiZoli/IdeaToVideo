@@ -1,11 +1,11 @@
-Do Phase 11, item 3 of IdeaToVideo: the Night shift with the "script approved" gate. Start this only after Zoltan says the daily production by hand runs smoothly (DECISIONS 201). Work autonomously from start to finish. Do not ask me for approval along the way. Stop and ask only if something you need is not reachable, or a choice would break one of the repo's rules. For everything else, choose the sensible default, log it in DECISIONS.md, and keep going.
+Do item 5 of the order table in `docs/BUILD_PLAN.md` (the order of 2026-12-08, DECISIONS 208): the Night shift with the "script approved" gate. Zoltan started this himself on 2026-12-09, so the pause of DECISIONS 201 is over for this item. Work autonomously from start to finish. Do not ask me for approval along the way. Stop and ask only if something you need is not reachable, or a choice would break one of the repo's rules. For everything else, choose the sensible default, log it in DECISIONS.md, and keep going.
 
 **Other sessions may work in `C:/Users/gdp/projects/IdeaToVideo`** and in other worktrees. Do not switch branches there and do not touch other worktrees. Make your own worktree from `origin/main`: `C:/Users/gdp/projects/IdeaToVideo-night`, branch `night-gate`. Before your final merge, fetch `main` again and merge it in.
 
 ## Read first
 
 1. `C:/Users/gdp/projects/IdeaToVideo/CLAUDE.md` and `C:/Users/gdp/CLAUDE.md` (no emoji, no dash used as punctuation, never open a PR, never trigger GitHub Actions, PowerShell 5.1 commands, full paths with forward slashes).
-2. `STATUS.md`, then `docs/BUILD_PLAN.md` (Phase 11), then in `DECISIONS.md` only these numbers (Grep, the file is 200 KB): 182 (the Night shift as built), 184, 200 (the script gate; its "Shorts first" is replaced by this prompt, see Why), 201, 202, 203 (`scriptApproved`), 204, 205, and any entry after 205 about thumbnails, rate limits or the Night shift.
+2. `STATUS.md`, then `docs/BUILD_PLAN.md` (the order table and the Later list), then in `DECISIONS.md` only these numbers (Grep, the file is 200 KB): 182 (the Night shift as built), 184, 200 (the script gate; its "Shorts first" is replaced by this prompt, see Why), 201, 202, 203 (`scriptApproved`), 204, 205, 208, 214 (thumbnails), 215 (every AI failing says why), 216 (the Instagram track), and any other entry after 205 about rate limits or the Night shift.
 3. The code: `app/src/lib/night.svelte.ts` and `app/src/lib/night.ts` (the shift, `nightCandidates`, the morning list), `app/src/lib/videoRun.ts` (`runRecipeVideo`), `app/src/lib/nextStep.ts`, the Night shift card on Today in `app/src/lib/channels/ChannelStudio.svelte`, `setGate` in `runner/project.mjs`, the runner commands `night-prepare` and `night-save`.
 
 ## Why
@@ -33,5 +33,5 @@ The Night shift is for any video, not only Shorts (Zoltan, 2026-12-08: "bármi k
 ## Finish
 
 - Commit on `night-gate` with clear messages, merge it into `main` (fast forward, or a merge commit if needed), push `main`, delete the branch, remove your worktree. Do NOT open a pull request: `build.yml` runs on `pull_request` and costs Actions billing.
-- Update `STATUS.md` (a new "Now" section in Hungarian), `DECISIONS.md` (the next free numbers), `docs/BUILD_PLAN.md` (Phase 11 item 3 done, "Next step" at the bottom).
+- Update `STATUS.md` (a new "Now" section in Hungarian), `DECISIONS.md` (the next free numbers), `docs/BUILD_PLAN.md` (item 5 done, "Next step" at the bottom; the hook versions stay held, item 6 cloud render stays later).
 - Tell me in Hungarian, in plain words: how I approve a script, what the card shows before Start, what I find in the morning, how to try it tonight on one long lesson and one or two Shorts, and the "Fájlok" block from my CLAUDE.md (installer path, repo folder, the open command).
