@@ -132,6 +132,28 @@ export function readScript(projectDir) {
 
 const words = (s) => String(s).trim().split(/\s+/).filter(Boolean).length;
 
+// A line of on-screen text cut to `most` words by rule, when the AI's repairs left it too long
+// (2026-12-08: a whole plan was thrown away for "One strange question, answered at the end",
+// 7 words where 6 fit). Whole clauses first ("One strange question"), else the first words
+// without a dangling "at" or "the" at the end ("Five jobs at once" -> "Five jobs").
+const DANGLING = new Set(["a", "an", "the", "of", "to", "at", "in", "on", "for", "and", "or", "but", "with", "by", "from", "as", "is", "are", "your", "our", "its", "that", "this", "than"]);
+const bare = (t) => t.replace(/[\s,;:–—-]+$/u, "").trim();
+export function shorten(text, most) {
+  const t = String(text ?? "").trim();
+  if (words(t) <= most) return t;
+  const clauses = t.split(/(?<=[,;:])\s+|\s+[–—-]\s+/u);
+  let kept = "";
+  for (const c of clauses) {
+    const next = kept ? `${kept} ${c}` : c;
+    if (words(next) > most) break;
+    kept = next;
+  }
+  if (words(kept) >= Math.min(2, most)) return bare(kept);
+  const cut = t.split(/\s+/).slice(0, most);
+  while (cut.length > 1 && DANGLING.has(cut.at(-1).toLowerCase().replace(/[^\p{L}]/gu, ""))) cut.pop();
+  return bare(cut.join(" "));
+}
+
 // The strings a viewer reads, per component: one line of text, or list items.
 // A list is a variable the component reads as comma (or bar) separated items:
 // the first library's names, or any whose registry description says so.
@@ -236,6 +258,50 @@ export function checkScenes(answer, { sentences, total, env = process.env, off =
     }
   });
   return { issues, warnings, times };
+}
+
+// After the AI's repairs: every on-screen text still over its limit is cut by rule (shorten),
+// with the same limits checkScenes uses. Returns the scenes and one note per cut, for the
+// table's warnings. A pure function of the answer.
+export function mendWords(answer, { env = process.env } = {}) {
+  const notes = [];
+  if (!Array.isArray(answer?.scenes)) return { answer, notes };
+  const scenes = answer.scenes.map((sc, i) => {
+    if (!sc || typeof sc !== "object" || sc.component === "cta-close" || sc.call || !componentMeta(sc.component) || !sc.vars || typeof sc.vars !== "object" || Array.isArray(sc.vars)) return sc;
+    const meta = componentMeta(sc.component);
+    let item;
+    try {
+      ({ item } = loadComponent(sc.component, { env }));
+    } catch {
+      return sc;
+    }
+    const lists = listIds(item);
+    const vars = { ...sc.vars };
+    const cut = (id, from, to) => {
+      if (from !== to) notes.push(`Scene ${i + 1}: "${from}" was too long for the screen, shortened to "${to}". Edit it on the Preview if you want other words.`);
+    };
+    for (const [id, v] of Object.entries(vars)) {
+      if (typeof v !== "string" || !v.trim() || NOT_SHOWN.includes(id)) continue;
+      if (lists.has(id)) {
+        const bar = v.includes("|");
+        const items = v.split(bar ? "|" : ",").map((x) => x.trim());
+        const short = items.map((x) => {
+          const s = shorten(x, 3);
+          cut(id, x, s);
+          return s;
+        });
+        vars[id] = short.join(bar ? "|" : ", ");
+      } else {
+        const most = Math.min((meta.presetOnly && meta.words?.[id]) || MAX_WORDS, meta.words?.[id] ?? Infinity);
+        const s = shorten(v, most);
+        cut(id, v, s);
+        vars[id] = s;
+      }
+    }
+    const icon = sc.component === "whiteboard-ink" && typeof sc.icon === "string" && sc.icon.trim().split(/\s+/).length > 4 ? shorten(sc.icon, 3) : sc.icon;
+    return { ...sc, vars, ...(icon !== undefined ? { icon } : {}) };
+  });
+  return { answer: { ...answer, scenes }, notes };
 }
 
 function readJson(projectDir, f, what) {
@@ -343,11 +409,14 @@ export async function audioLength(projectDir, sentences, env) {
 // "No component twice in a row" is a hard rule since DECISIONS 130 (Zoltan,
 // 2026-10-28: every video looked like the same slide deck); a scene a
 // little over the longest length stays a taste issue.
-const SOFT = [/over \d+ s: split it/];
+// How often one component appears is variety, not a broken video (2026-12-08: a plan was thrown
+// away because four components came 6 times where 5 were allowed).
+const SOFT = [/over \d+ s: split it/, /would be used \d+ times in this video/, /is used \d+ times, at most \d+/];
 export const isSoft = (issue) => SOFT.some((rx) => rx.test(issue));
 export const REPAIRS = 2;
 
-async function ask(llm, messages, check) {
+// `mend(answer)`: a rule that fixes what the repairs left (mendWords), run once before giving up.
+async function ask(llm, messages, check, mend = null) {
   const read = (text) => {
     try {
       const answer = extractJson(text);
@@ -364,6 +433,14 @@ async function ask(llm, messages, check) {
     messages.push({ role: "user", content: `Fix these problems and answer with the corrected JSON object only:\n- ${result.issues.slice(0, 20).join("\n- ")}` });
     text = await chat({ ...llm, messages, json: true, temperature: 0.2 });
     ({ answer, result } = read(text));
+  }
+  if (result.issues.length && answer && mend) {
+    const fixed = mend(answer);
+    const again = check(fixed.answer);
+    if (again.issues.length < result.issues.length) {
+      answer = fixed.answer;
+      result = { ...again, warnings: [...(again.warnings ?? []), ...fixed.notes] };
+    }
   }
   if (result.issues.length && answer && result.issues.every(isSoft)) {
     result = { ...result, issues: [], warnings: [...(result.warnings ?? []), ...result.issues.map((i) => `${i[0].toUpperCase()}${i.slice(1)} (left as it is).`)] };
@@ -548,10 +625,10 @@ function codeReader(env) {
 
 // Step two for one part: the picks, checked against that part's candidates,
 // the scene before it, the use limit and every rule of checkScenes.
-async function choosePart(llm, { part, sentences, codes, data, previous, usedInVideo, limit, env, off, calls }) {
+async function choosePart(llm, { part, sentences, codes, data, previous, usedInVideo, limit, env, off, calls, notes = null }) {
   const messages = chooseMessages({ scenes: part, sentences, codes, data, previous, usedInVideo, limit, env });
   const covered = part.flatMap((sc) => sceneSentences(sc, sentences));
-  const { answer } = await ask(llm, messages, (raw) => {
+  const { answer, result } = await ask(llm, messages, (raw) => {
     const got = Array.isArray(raw?.scenes) ? raw.scenes : null;
     if (!got || got.length !== part.length) return { issues: [`answer with exactly ${part.length} scenes, one per scene of DATA, in order`], warnings: [] };
     const issues = [];
@@ -567,7 +644,8 @@ async function choosePart(llm, { part, sentences, codes, data, previous, usedInV
     }
     const r = checkScenes({ scenes: got }, { sentences: covered, env, off, calls, timing: false, before: previous });
     return { ...r, issues: [...issues, ...r.issues] };
-  });
+  }, (a) => mendWords(a, { env }));
+  if (notes) notes.push(...(result.warnings ?? []));
   return answer.scenes.map((sc, i) => ({ ...sc, from: part[i].from, to: part[i].to, candidates: part[i].candidates }));
 }
 
@@ -602,9 +680,10 @@ export async function makeScenes({ llm, projectDir, env = process.env, language 
   const chunks = chooseChunks(shortlist, (c) => codes(c).length);
   const picked = [];
   const usedInVideo = {};
+  const partNotes = [];
   for (const [k, part] of chunks.entries()) {
     onProgress({ step: "choosing", part: k + 1, of: chunks.length, provider: llm.provider });
-    const got = await choosePart({ ...llm, onProgress }, { part, sentences, codes, data, previous: picked.at(-1)?.component ?? null, usedInVideo: { ...usedInVideo }, limit, env, off, calls });
+    const got = await choosePart({ ...llm, onProgress }, { part, sentences, codes, data, previous: picked.at(-1)?.component ?? null, usedInVideo: { ...usedInVideo }, limit, env, off, calls, notes: partNotes });
     for (const sc of got) {
       picked.push(sc);
       usedInVideo[sc.component] = (usedInVideo[sc.component] ?? 0) + 1;
@@ -618,7 +697,7 @@ export async function makeScenes({ llm, projectDir, env = process.env, language 
     err.issues = hard;
     throw err;
   }
-  const warnings = [...first.result.warnings, ...final.warnings, ...final.issues.filter(isSoft).map((i) => `${i[0].toUpperCase()}${i.slice(1)} (left as it is).`)];
+  const warnings = [...first.result.warnings, ...partNotes.filter((w) => !/would be used \d+ times/.test(w)), ...final.warnings, ...final.issues.filter(isSoft).map((i) => `${i[0].toUpperCase()}${i.slice(1)} (left as it is).`)];
   const gapList = Array.isArray(first.answer.gaps) ? first.answer.gaps.filter((g) => g && typeof g.need === "string").map((g) => ({ at: String(g.at ?? ""), need: g.need.slice(0, 200) })) : [];
   const previousTable = fs.existsSync(path.join(projectDir, "scenes.json")) ? readJson(projectDir, "scenes.json", "") : {};
   const footageList = clips.length && first.answer.footage?.length ? { footage: first.answer.footage.map((f) => ({ from: f.from, ...(f.to && f.to !== f.from ? { to: f.to } : {}), clip: f.clip })) } : {};
@@ -677,7 +756,7 @@ export async function fillScene({ llm, sc, component, sentences, env = process.e
     const r = checkScenes(a, { sentences: covered, env, timing: false, before: previous });
     if (!r.issues.length && next && a.scenes[0].component === next) r.issues.push("the scene after uses the same component");
     return r;
-  });
+  }, (a) => mendWords(a, { env }));
   return { ...answer.scenes[0], from: sc.from, to: sc.to, component };
 }
 

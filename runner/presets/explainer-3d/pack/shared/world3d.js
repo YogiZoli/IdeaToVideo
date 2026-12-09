@@ -1062,15 +1062,17 @@
     if (spec.always) spec.always(view, tl, vars);
     // Every frame of this scene goes through this one value (see the top of this file).
     var value = 0;
+    // A method, not a getter and setter: GSAP reads it with p() and sets it with p(k). The engine
+    // treats a tween on an object with a setter as one that might change a sound's volume, and
+    // then steps the whole timeline at 60 frames a second for every sound to measure it: with a
+    // drawn scene on every step that took minutes and the check ran out of time (DECISIONS 215).
     var proxy = {
-      get p() {
-        return value;
-      },
-      // A scene outside its own time is not on screen, and the engine still moves its
-      // timeline on every frame: drawing there rebuilt every past scene, every frame
-      // (measured: 3 times slower by the sixth scene, and worse after that). At exactly 0
-      // its objects have not popped up yet, so nothing is lost.
-      set p(k) {
+      p: function (k) {
+        if (arguments.length === 0) return value;
+        // A scene outside its own time is not on screen, and the engine still moves its
+        // timeline on every frame: drawing there rebuilt every past scene, every frame
+        // (measured: 3 times slower by the sixth scene, and worse after that). At exactly 0
+        // its objects have not popped up yet, so nothing is lost.
         var same = k === value;
         value = k;
         if (k <= 0 || k >= 1 || (same && view.stage)) return;

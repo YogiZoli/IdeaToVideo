@@ -298,7 +298,7 @@ avoids them where it can; the rest waits for his decision.
 | Unsplash, HeyGen AI B-roll, ElevenLabs Music | allowed sources, no attribution, music, 0 USD | Still in the paths of a video from the Videos list (the Advanced toggle is gone, DECISIONS 168). Unsplash's API terms ask for a credit to the photographer, so the new attribution rule rejects it for channel videos. A channel video's build refuses Unsplash; HeyGen clips are logged with model and prompt. Pixabay and Kie AI are allowed now (Phase 1b). |
 | Kie AI's terms say nothing about who owns the output | clean licensing | Only the product page says "Fully licensed for business use". See Phase 1b: ask Kie AI in writing before a paid clip goes into a monetized video. |
 | Prelinger and other old film can show real people | never a recognizable real person | Filtered by words, and with an AI key the AI looks at the frame. Without a key no old film is used. The Preview tab still asks Zoltan to look at each clip. |
-| Gemini thumbnail pictures | 0 USD | Still a choice on Publishing, Thumbnail, with its price. Channel videos start on the free maker. |
+| Paid thumbnail pictures (Seedream 5.5 through OpenRouter by default, Kie AI, Gemini) | 0 USD | A choice on Publishing, Thumbnail, priced before (about 2 cents a picture). With no key or no credit the free maker draws them and each picture says so. Every paid picture is in the ledger (DECISIONS 214). Kie AI's output terms: the same open question as its clips. |
 
 Other findings:
 

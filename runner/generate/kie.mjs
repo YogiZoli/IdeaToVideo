@@ -17,10 +17,10 @@ import { retrying } from "../net.mjs";
 import fs from "node:fs";
 import path from "node:path";
 import { redact } from "../providers/llm.mjs";
-import { BusyError, busyStatus, limitError } from "../providers/retry.mjs";
+import { BusyError, QuotaError, busyStatus, limitError } from "../providers/retry.mjs";
 
 export const API = "https://api.kie.ai/api/v1";
-const UPLOAD = "https://kieai.redpandaai.co/api/file-base64-upload";
+export const UPLOAD = "https://kieai.redpandaai.co/api/file-base64-upload";
 export const MODEL = { text: "bytedance/v1-lite-text-to-video", image: "bytedance/v1-lite-image-to-video" };
 // Kie AI's price list: 1 credit is about 0.005 USD.
 export const USD_PER_CREDIT = 0.005;
@@ -82,7 +82,7 @@ export async function call(url, { apiKey, method = "GET", body, fetchImpl = fetc
   if (res.ok && code === 200) return json;
   const why = redact(String(json?.msg ?? "").slice(0, 200), apiKey);
   if (code === 401 || res.status === 401 || res.status === 403) throw new Error("Kie AI rejected the API key. Check it in Settings, Connections.");
-  if (code === 402) throw new Error("Kie AI says the account has too few credits. Nothing was made. Add credits at kie.ai, then approve again.");
+  if (code === 402) throw new QuotaError("Kie AI says the account has too few credits. Nothing was made. Add credits at kie.ai, then try again.", { status: 402 });
   // a 429 is read once (DECISIONS 206): no credit stops at once, a rate limit waits a little
   const limited = code === 429 || res.status === 429 ? limitError(429, redact(text, apiKey), res.headers, { quota: `Kie AI says the account's limit or credits are used up (${why || 429}). Nothing was made. Check your credits at kie.ai.`, rate: `Kie AI is limiting calls right now (${why || 429}). Wait a minute and try again.` }) : null;
   if (limited) throw limited;
@@ -125,7 +125,7 @@ const defaultSleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 // Waits for the result's address. A lost connection only means "ask again"; the
 // order is not given up, and it costs nothing more.
-export async function waitForResult({ apiKey, id, fetchImpl = fetch, sleep = defaultSleep, onStatus = () => {}, limitMs = POLL_LIMIT_MS }) {
+export async function waitForResult({ apiKey, id, fetchImpl = fetch, sleep = defaultSleep, onStatus = () => {}, limitMs = POLL_LIMIT_MS, what = "the B-roll clip", pollMs = 8000 }) {
   const t0 = Date.now();
   for (;;) {
     let task = null;
@@ -135,14 +135,14 @@ export async function waitForResult({ apiKey, id, fetchImpl = fetch, sleep = def
       if (!e.transient) throw e;
     }
     if (task?.state) onStatus(task.state);
-    if (task?.state === "fail") throw new Error(`Kie AI could not make the B-roll clip: ${redact(String(task.failMsg ?? "no reason given").slice(0, 200), apiKey)}. A failed clip is not charged.`);
+    if (task?.state === "fail") throw new Error(`Kie AI could not make ${what}: ${redact(String(task.failMsg ?? "no reason given").slice(0, 200), apiKey)}. A failed task is not charged.`);
     if (task?.state === "success") {
       const url = resultUrl(task);
-      if (!url) throw new Error("Kie AI could not make the B-roll clip: its answer has no video address.");
+      if (!url) throw new Error(`Kie AI could not make ${what}: its answer has no address.`);
       return url;
     }
-    if (Date.now() - t0 > limitMs) throw new BusyError("Kie AI is still working on the clip. Press the button again later: the order is kept and is not paid twice.");
-    await sleep(8000);
+    if (Date.now() - t0 > limitMs) throw new BusyError(`Kie AI is still working on ${what}. Press the button again later: the order is kept and is not paid twice.`);
+    await sleep(pollMs);
   }
 }
 

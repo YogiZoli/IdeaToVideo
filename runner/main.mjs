@@ -1306,7 +1306,16 @@ const commands = {
           onProgress: (p) => emit({ event: "progress", ...p }),
         });
     try {
-      const got = await firstInTime(tries, (ai) => timed("scenes", jsonCount(projectDir, "sentences.json"), emit, () => plan(ai)), {
+      // A plan the checks still refuse after the repairs and the rule's own fixes is not worth a
+      // second paid try: the free plan is made instead, with what went wrong on the Preview tab
+      // (2026-12-08: three tries in a row ended on one line of 7 words where 6 fit).
+      const refused = [];
+      const got = await firstInTime(tries, (ai) => timed("scenes", jsonCount(projectDir, "sentences.json"), emit, () => plan(ai)).catch((e) => {
+        if (!Array.isArray(e.issues)) throw e;
+        refused.push({ provider: ai.provider, message: e.message, refused: true });
+        appendLog(projectDir, `scenes: ${ai.provider} made a plan the checks refused, ${e.message}`);
+        return null;
+      }), {
         seconds: limit,
         givesUp: (e) => e instanceof DeadlineError || e instanceof LlmError,
         onGiveUp: (e, ai, next) => {
@@ -1319,11 +1328,11 @@ const commands = {
         },
       });
       const r = got.result;
-      const failed = got.failed;
+      const failed = [...got.failed, ...refused];
       if (!r) {
         const simple = project.recipe?.preset || (identityDir && loadRecipe(identityDir)?.preset) ? await templateScenes({ projectDir, identityDir, look, llm: null }) : await simpleScenes({ projectDir, title: project.title, themeIsLight: isLightLook(look), off: offOf(look), pace: paceOfLook(look) });
         brollBack(projectDir);
-        const names = failed.map((f) => `${PROVIDERS[f.provider]?.label ?? f.provider} (${f.timedOut ? `took over ${limit} s` : String(f.message).split(". ")[0]})`).join(", ");
+        const names = failed.map((f) => `${PROVIDERS[f.provider]?.label ?? f.provider} (${f.timedOut ? `took over ${limit} s` : f.refused ? `its plan did not pass the checks: ${String(f.message).replace(/^The scene table did not pass the checks( after \d+ repairs)?: /, "").split(". Press")[0]}` : String(f.message).split(". ")[0]})`).join(", ");
         addNote(projectDir, "scenes", `No AI made the scene plan: ${names}. The free rule-made plan was used. You can plan again with AI on the Scenes tab.`);
         project = setGate(loadProject(projectDir), "scenes", { state: project.autopilot ? "approved" : "pending", mode: "default" });
         saveProject(projectDir, project);

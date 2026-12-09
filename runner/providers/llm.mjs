@@ -345,6 +345,21 @@ export async function pickModel({ provider, apiKey, fetchImpl = fetch, timeoutMs
   return best;
 }
 
+// Why one service did not answer, in a few words, for the sentence that names them all (DECISIONS 215).
+export function shortReason(err) {
+  const m = String(err?.message ?? err?.reason ?? "");
+  if (/no credit left|insufficient|balance/i.test(m) || err?.status === 402) return "no credit left";
+  if (err?.noModel || /pick a model|no chat model/i.test(m)) return "no model";
+  if ([401, 403].includes(err?.status) || /rejected the API key/i.test(m)) return "key rejected";
+  if (err?.quota || /quota/i.test(m)) return "free quota used up";
+  if (err?.nextModel || err?.status === 404) return "model gone";
+  if (err?.status === 429 || err?.status >= 500 || /overloaded|busy/i.test(m)) return "busy";
+  if (err && err.status === undefined && (err.name === "TimeoutError" || err.name === "TypeError" || err.retryable)) return "no connection";
+  return "did not answer";
+}
+// Only these pass by waiting; the others need credit, a key or a model in Settings.
+const PASSING = new Set(["busy", "no connection", "did not answer"]);
+
 // The chain (docs/AUDIT_REPORT.md): the configured model and its siblings, then any
 // other configured key, then an error marked `offline`, which the caller turns into
 // the hand-written or rule-made path. With another key to try nobody waits for a busy
@@ -373,6 +388,8 @@ export async function chat(opts) {
   }
   const firstLabel = PROVIDERS[opts.provider]?.label ?? opts.provider;
   const tried = [];
+  const reasons = new Map();
+  const because = (label, e) => reasons.set(label, shortReason(e));
   let first = null;
   let busy = false;
   if (!primarySkipped) {
@@ -384,6 +401,7 @@ export async function chat(opts) {
       if (!(e instanceof LlmError)) throw e;
       first = e;
       tried.push(firstLabel);
+      because(firstLabel, e);
       if (useSkips) skipProvider(opts.provider, e);
       busy = transient(e) && e.status !== undefined && skipKind(e) !== "dead";
     }
@@ -400,6 +418,7 @@ export async function chat(opts) {
     } catch (e) {
       if (!(e instanceof LlmError) && e?.name !== "TimeoutError" && e?.name !== "TypeError") throw e;
       tried.push(label);
+      because(label, e);
       if (useSkips && e instanceof LlmError) skipProvider(other.provider, e);
       busy ||= transient(e) && e.status !== undefined && skipKind(e) !== "dead";
       return null;
@@ -419,6 +438,7 @@ export async function chat(opts) {
       } catch (e) {
         if (!(e instanceof LlmError)) throw e;
         tried.push(firstLabel);
+        because(firstLabel, e);
         first ??= e;
       }
     }
@@ -436,8 +456,17 @@ export async function chat(opts) {
       if (!(e instanceof LlmError)) throw e;
     }
   }
-  const names = tried.length ? tried.join(", ") : [firstLabel, ...all.map((k) => PROVIDERS[k.provider]?.label ?? k.provider)].join(", ");
-  throw new LlmError(`None of your AI services answered right now (${names}). Try again later, or write or paste the text by hand and go on.`, { status: first?.status, offline: true });
+  // a service skipped all along still gets its reason from the skip list
+  const labelOf = (p) => PROVIDERS[p]?.label ?? p;
+  for (const [p, entry] of [[opts.provider, primarySkipped], ...all.map((k) => [k.provider, skip[k.provider]])]) {
+    if (entry && !reasons.has(labelOf(p))) reasons.set(labelOf(p), entry.kind === "busy" ? "busy" : shortReason({ message: entry.reason }));
+  }
+  const labels = tried.length ? [...new Set(tried)] : [firstLabel, ...all.map((k) => labelOf(k.provider))];
+  for (const [l] of reasons) if (!labels.includes(l)) labels.push(l);
+  const names = labels.map((l) => (reasons.has(l) ? `${l}: ${reasons.get(l)}` : l)).join(", ");
+  const waiting = [...reasons.values()].some((r) => PASSING.has(r)) || reasons.size === 0;
+  const then = waiting ? "Try again later, or write or paste the text by hand and go on." : "Waiting does not help: add credit, a key or another AI in Settings, AI Apps, or write or paste the text by hand and go on.";
+  throw new LlmError(`None of your AI services answered right now (${names}). ${then}`, { status: first?.status, offline: true });
 }
 
 // The effort field each OpenAI-compatible provider understands.

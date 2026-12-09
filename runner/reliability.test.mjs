@@ -6,7 +6,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { chat, LlmError, pickModel } from "./providers/llm.mjs";
+import { chat, LlmError, pickModel, shortReason } from "./providers/llm.mjs";
 import { friendlyMessage } from "./friendly.mjs";
 import { retrying, stallGuard } from "./net.mjs";
 import { ensureRoom, freeBytes, roomForRender } from "./disk.mjs";
@@ -136,10 +136,26 @@ test("chain: nobody answers, one sentence that names them, marked offline", asyn
   await assert.rejects(chat({ provider: "gemini", apiKey: "secret-one", model: "m", messages: [], fetchImpl: f, sleep: noWait, fallbacks: [{ provider: "deepseek", apiKey: "secret-two" }, { provider: "openrouter", apiKey: "secret-3" }] }), (e) => {
     assert.ok(e instanceof LlmError);
     assert.equal(e.offline, true);
-    assert.match(e.message, /None of your AI services answered right now \(Gemini, DeepSeek, OpenRouter\)/);
+    assert.match(e.message, /None of your AI services answered right now \(Gemini: key rejected, DeepSeek: key rejected, OpenRouter: no connection\)\. Try again later/);
     assert.ok(!/secret/.test(e.message));
     return true;
   });
+});
+
+// DECISIONS 215: on 2026-12-07 the script failed with "Try again later" while every service had
+// a reason no wait would fix (no credit, no model). The sentence names each reason, and says so.
+test("chain: nobody answers for a reason waiting does not fix, and the sentence says so", async () => {
+  const f = byHost({ generativelanguage: 403, deepseek: 402 });
+  await assert.rejects(chat({ provider: "gemini", apiKey: "k1", model: "m", messages: [], fetchImpl: f, sleep: noWait, fallbacks: [{ provider: "deepseek", apiKey: "k2", model: "d" }] }), (e) => {
+    assert.equal(e.offline, true);
+    assert.match(e.message, /\(Gemini: key rejected, DeepSeek: no credit left\)/);
+    assert.match(e.message, /Waiting does not help: add credit, a key or another AI in Settings, AI Apps/);
+    assert.doesNotMatch(e.message, /Try again later/);
+    return true;
+  });
+  assert.equal(shortReason(Object.assign(new LlmError("x"), { noModel: true })), "no model");
+  assert.equal(shortReason(new LlmError("Gemini free quota used up", { status: 429, quota: true })), "free quota used up");
+  assert.equal(shortReason(new LlmError("busy", { status: 503 })), "busy");
 });
 
 test("chain: with no other key the error is the provider's own sentence, marked offline", async () => {

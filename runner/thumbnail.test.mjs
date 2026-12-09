@@ -69,7 +69,7 @@ test("ideas: the checks name a long text and an empty picture; the free test ide
   for (const x of t) assert.equal(wordsIssue(x.words), null);
 });
 
-test("ideas: one Gemini text call; a wrong answer is repaired once", async () => {
+test("ideas: through the user's AI chain (DeepSeek first); a wrong answer is repaired once", async () => {
   const answers = [
     { ideas: [{ words: "one two three four five", accent: 0, picture: "p" }, { words: "B", accent: 0, picture: "p" }, { words: "C", accent: 0, picture: "p" }] },
     { ideas: [{ words: "Time is gone", accent: 9, picture: "an empty clock" }, { words: "B", accent: 0, picture: "p" }, { words: "C", accent: 0, picture: "p" }] },
@@ -79,11 +79,13 @@ test("ideas: one Gemini text call; a wrong answer is repaired once", async () =>
     seen.push({ url, body: JSON.parse(init.body) });
     return { ok: true, status: 200, headers: { get: () => null }, json: async () => ({ choices: [{ message: { content: JSON.stringify(answers[seen.length - 1]) } }] }) };
   };
-  const ideas = await writeIdeas({ apiKey: "k", fetchImpl, title: "T", hook: "H", audience: "A", count: 3 });
+  const ideas = await writeIdeas({ keys: [{ provider: "deepseek", apiKey: "k" }, { provider: "gemini", apiKey: "g" }], fetchImpl, title: "T", hook: "H", audience: "A", count: 3 });
   assert.equal(seen.length, 2);
-  assert.match(seen[0].url, /generativelanguage/);
+  assert.match(seen[0].url, /api\.deepseek\.com/);
+  assert.equal(seen[0].body.model, "deepseek-chat");
   assert.equal(ideas[0].words, "Time is gone");
   assert.equal(ideas[0].accent, 2, "an accent outside the words goes to the last word");
+  await assert.rejects(writeIdeas({ keys: [], fetchImpl, title: "T", count: 3 }), (e) => e.offline === true, "no AI key: offline, the caller makes rule words");
 });
 
 test("picture call: the Interactions body with the photos, the image found in both answer forms", async () => {
@@ -118,20 +120,23 @@ test("picture prompt: no text in the picture, the left side kept calm, the face 
   assert.match(on, /Do not change the face/);
 });
 
-test("price: free in test mode; 3 pictures with Nano Banana 2.1 cost about 10 cents, photos and Pro cost more", () => {
+test("price: free in test mode; 3 Seedream 5.5 pictures cost about 6 cents, photos and Pro cost more", () => {
   const dir = project();
   const ident = tmp("i");
+  assert.equal(DEFAULT_MODEL, "seedream-5.5");
   assert.equal(estimate({ projectDir: dir, identityDir: ident, model: "test" }).usd, 0);
+  assert.equal(estimate({ projectDir: dir, identityDir: ident, model: "brand" }).usd, 0);
   const plain = estimate({ projectDir: dir, identityDir: ident, model: DEFAULT_MODEL });
-  assert.ok(plain.usd >= 0.1 && plain.usd <= 0.12, String(plain.usd));
-  assert.match(plain.text, /^about \$0\.1/);
+  assert.ok(plain.usd >= 0.06 && plain.usd <= 0.07, String(plain.usd));
+  assert.equal(plain.service, "openrouter");
   fs.mkdirSync(path.join(ident, "photos"));
   for (const n of [1, 2, 3]) fs.writeFileSync(path.join(ident, "photos", `face-${n}.jpg`), jpeg);
-  assert.ok(estimate({ projectDir: dir, identityDir: ident, withFace: true }).usd >= plain.usd);
+  assert.ok(estimate({ projectDir: dir, identityDir: ident, withFace: true }).usd > plain.usd);
   assert.ok(estimate({ projectDir: dir, identityDir: ident, model: "gemini-3-pro-image" }).usd >= 0.4);
   assert.equal(estimate({ projectDir: dir, identityDir: ident, slots: [2] }).images, 1);
   assert.throws(() => modelOf("nope"), /Unknown picture model/);
-  assert.equal(MODELS[DEFAULT_MODEL].usdPerImage, 0.0336);
+  assert.equal(MODELS[DEFAULT_MODEL].usdPerImage, 0.02);
+  assert.equal(MODELS["gemini-nano-banana-2.1"].usdPerImage, 0.0336, "the Gemini models stay as choices");
 });
 
 test("photos: only face pictures of the Identity, at most 3", () => {

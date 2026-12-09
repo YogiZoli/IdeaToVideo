@@ -92,7 +92,7 @@ const core = {
     ...(q.get("one") ? [] : [{ schema: 1, id: "voxflow", name: "VoxFlow", folder: "VoxFlow", ...fields({ llm: { provider: "claude", model: "claude-sonnet-5" }, channel: { contentLanguage: "hu", audience: "coaches", youtubeUrl: null } }) }]),
   ],
   // "<name>@app" or "<name>@<identity id>"
-  keys: new Set([...(q.get("noai") ? [] : ["gemini@app"]), "elevenlabs@app", "heygen@app", "vidiq@voxflow", "pixabay@app", "unsplash@app"]),
+  keys: new Set([...(q.get("noai") ? [] : ["gemini@app"]), ...(q.get("noopenrouter") ? [] : ["openrouter@app"]), "elevenlabs@app", "heygen@app", "vidiq@voxflow", "pixabay@app", "unsplash@app"]),
 };
 const tier = q.get("tier") === "solo" ? "Solo" : "Agency";
 const edition = { product: "IdeaToVideo", tier, identityLimit: tier === "Solo" ? 1 : null, copyKeysDefault: tier !== "Solo" };
@@ -232,7 +232,15 @@ const replies = {
     week: 7,
   },
   "recipe-save": { recipe: { engine: "script" } },
-  "thumbnail-state": { withFace: false, model: q.get("quota429") ? "gemini-nano-banana-2.1" : "free", variants: [], chosen: null, chosenFile: null, spentUsd: 0, photos: [], models: [{ id: "free", label: "Brand colours (free, no AI)", usdPerImage: 0, test: false, free: true }, { id: "gemini-nano-banana-2.1", label: "Gemini picture", usdPerImage: 0.0336, test: false }], title: "How to turn viewers into subscribers", hasVideo: false, maxWords: 4 },
+  // the models of runner/thumbnail/models.mjs (DECISIONS 214): Seedream 5.5 through OpenRouter by default
+  "thumbnail-state": { withFace: false, model: q.get("quota429") ? "gemini-nano-banana-2.1" : "seedream-5.5", variants: [], chosen: null, chosenFile: null, spentUsd: 0, photos: [], models: [
+    { id: "seedream-5.5", label: "Seedream 5.5 through OpenRouter", usdPerImage: 0.02, price: "about 2 cents a picture, about 1 cent more for each photo of you", service: "openrouter", test: false, free: false, default: true },
+    { id: "seedream-5.0-flash", label: "Seedream 5.0 Flash through OpenRouter (a little cheaper, a little less detail)", usdPerImage: 0.018, price: "about 2 cents a picture, photos of you free", service: "openrouter", test: false, free: false },
+    { id: "qwen-image-3", label: "Qwen Image 3 through OpenRouter (sharp detail)", usdPerImage: 0.03, price: "about 3 cents a picture", service: "openrouter", test: false, free: false },
+    { id: "kie-seedream-5.5", label: "Seedream 5.5 through Kie AI", usdPerImage: 0.018, price: "about 2 cents a picture, about 2 cents more for each photo of you", service: "kie", test: false, free: false },
+    { id: "gemini-nano-banana-2.1", label: "Nano Banana 2.1 through Gemini (needs billing on the Gemini key)", usdPerImage: 0.0336, price: "about 3 cents a picture", service: "gemini", test: false, free: false },
+    { id: "brand", label: "Made by code in your Brand's colours (free)", usdPerImage: 0, price: "free", service: null, test: false, free: true },
+  ], title: "How to turn viewers into subscribers", hasVideo: false, maxWords: 4 },
   "thumbnail-photos": { photos: [], max: 3 },
   "keyword-ideas": { keywords: [{ keyword: "turn viewers into subscribers", monthlySearches: 1200, competition: 30, score: 62, growthPct: 4 }, { keyword: "how to get subscribers", monthlySearches: 8800, competition: 71, score: 41, growthPct: 1 }] },
   "video-keyword": { keyword: null },
@@ -540,7 +548,33 @@ window.__TAURI_INTERNALS__ = {
         // ?quota429=1: a Gemini key with no picture quota (DECISIONS 206). Picture 1 answers 429 in a
         // second, pictures 2 and 3 are not asked for, all three are made free; the job is a job of its
         // own ("pictures" lane), so Write the script still starts at once.
-        if (args.command === "thumbnail-estimate") return { estimate: q.get("quota429") ? { usd: 0.1, images: 3, text: "about $0.10" } : { usd: 0, images: 3, text: "nothing" } };
+        if (args.command === "thumbnail-estimate") return { estimate: args.request.model === "brand" ? { usd: 0, images: 3, text: "free" } : q.get("quota429") ? { usd: 0.1, images: 3, text: "about $0.10" } : { usd: 0.06, images: (args.request.slots ?? [1, 2, 3]).length, text: "about $0.06" } };
+        // ?nocredit=1 (DECISIONS 214): OpenRouter makes picture 1, then says the account has no credit;
+        // pictures 2 and 3 are drawn by code and each says so on the picture, with a button to try again
+        if (args.command === "thumbnail-make" && q.get("nocredit")) {
+          const job = { id: nextJob++, command: "thumbnail-make", identity: "my-identity", identityName: "My Identity", project: args.request.projectDir ?? null, state: "running" };
+          jobs.push(job);
+          window.__emit("jobs-changed", [...jobs]);
+          const say = (progress, ms) => new Promise((r) => setTimeout(() => (window.__emit("runner-progress", { command: "thumbnail-make", project: job.project, progress }), r()), ms));
+          const sentence = "Your OpenRouter account has no credit left for pictures. Add credit at openrouter.ai, or pick another picture model.";
+          const slots = args.request.slots ?? [1, 2, 3];
+          await say({ step: "ideas" }, 300);
+          await say({ step: "picture", n: 1, of: slots.length, maker: "OpenRouter" }, 600);
+          if (slots.length === 3) await say({ step: "picture", n: 2, of: 3, maker: "OpenRouter" }, 600);
+          if (slots.length === 3) await say({ step: "stopped", n: 2, of: 3, quota: true, message: `Picture 2 of 3: ${sentence}` }, 500);
+          if (slots.length === 3) await say({ step: "picture", n: 3, of: 3, maker: "code", free: true }, 500);
+          jobs.splice(jobs.indexOf(job), 1);
+          window.__emit("jobs-changed", [...jobs]);
+          const words = ["Ask One Question", "Viewers To Subs", "Stop Begging?"];
+          const old = replies["thumbnail-state"].variants;
+          const variants = [1, 2, 3].map((slot) => {
+            if (!slots.includes(slot)) return old.find((v) => v.slot === slot);
+            const paidOk = slots.length === 1 || slot === 1;
+            return { slot, words: words[slot - 1], accent: 2, picture: paidOk ? "a person holding a glowing play button" : "Made by code", file: `/preview/thumb-${paidOk ? "paid" : "free"}-${slot}.jpg`, withFace: false, model: paidOk ? "seedream-5.5" : "brand", test: false, fallback: paidOk ? null : { from: "seedream-5.5", label: "Seedream 5.5 through OpenRouter", why: sentence } };
+          });
+          replies["thumbnail-state"] = { ...replies["thumbnail-state"], variants, spentUsd: 0.03 };
+          return { ...replies["thumbnail-state"], errors: [], spent: 0.02, note: slots.length === 3 ? `${sentence} These thumbnails were made free instead, drawn by code in your Brand's colours. Each one says so, with a button to try Seedream 5.5 through OpenRouter again.` : null };
+        }
         if (args.command === "thumbnail-make" && q.get("quota429")) {
           const job = { id: nextJob++, command: "thumbnail-make", identity: "my-identity", identityName: "My Identity", project: args.request.projectDir ?? null, state: "running" };
           jobs.push(job);

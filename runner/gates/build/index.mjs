@@ -115,6 +115,42 @@ export function savedCheckReport(out, since = 0) {
   return null;
 }
 
+export const ranOutOfTime = (report) => (report?.runtime?.findings ?? []).some((f) => f.code === "check_runtime_failure" && /deadline/i.test(String(f.message)));
+
+// One report from the batches: every sampled section's findings together; the static lint, the
+// same in every batch, and the rest from the first.
+export function mergeReports(reports) {
+  if (reports.length === 1) return reports[0];
+  const merged = { ...reports[0], ok: reports.every((r) => r?.ok !== false) };
+  for (const section of ["runtime", "layout", "motion", "contrast"]) {
+    if (!reports.some((r) => r?.[section])) continue;
+    const findings = reports.flatMap((r) => r?.[section]?.findings ?? []);
+    merged[section] = { ...(reports[0][section] ?? {}), ok: reports.every((r) => r?.[section]?.ok !== false), findings, errorCount: findings.filter((f) => f.severity === "error").length };
+  }
+  return merged;
+}
+
+// Checks `times` with `run(batch)`, which gives a report. A run that ran out of time is run again
+// in two halves, each half the same way, down to one moment (DECISIONS 215).
+export async function checkInHalves(times, run, onProgress = () => {}) {
+  const reports = [];
+  let done = 0;
+  const one = async (batch) => {
+    const got = await run(batch);
+    if (ranOutOfTime(got) && batch.length > 1) {
+      const half = Math.ceil(batch.length / 2);
+      await one(batch.slice(0, half));
+      await one(batch.slice(half));
+      return;
+    }
+    reports.push(got);
+    done += batch.length;
+    onProgress({ step: "check", done, of: times.length });
+  };
+  await one(times);
+  return mergeReports(reports);
+}
+
 // `at`: only these moments (the changed scenes of an update), else every scene once it landed.
 export async function lintAndCheck(projectDir, { env = process.env, onProgress = () => {}, at = null } = {}) {
   const out = buildDir(projectDir);
@@ -136,15 +172,24 @@ export async function lintAndCheck(projectDir, { env = process.env, onProgress =
   // report is read as JSON so change windows can be told apart. The check
   // looks at the page without the camera wrappers: inside them it measures
   // every scene as 0 px tall (withoutCameraPage).
-  const started = Date.now();
-  const r = await withoutCameraPage(out, (html) =>
-    runHyperframes(["check", "--json", "--at", (at?.length ? at : landedTimes(mountsOf(html))).join(",")], { env, cwd: out, browser: browser.path }),
-  );
-  const report = readCheckReport(r.stdout ?? "") ?? savedCheckReport(out, started);
-  if (!report) {
-    fs.writeFileSync(path.join(out, "check.log"), (r.stdout || r.tail) + "\n");
-    throw new Error(`hyperframes check gave no readable report: ${lastLines(r.tail)}`);
-  }
+  // The engine gives one check 120 s in all, whatever it samples (hyperframes 0.8.181,
+  // CHECK_DEADLINE_MS, not a setting). All moments go in one run, the fastest (lesson 1 of ZG
+  // C2C, 80 scenes in 3D: 25 s, against 91 s in five runs, each loading the page again). A run
+  // that still runs out of time is checked again in two halves, each half the same way
+  // (DECISIONS 215).
+  const report = await withoutCameraPage(out, async (html) => {
+    const times = at?.length ? at : landedTimes(mountsOf(html));
+    return checkInHalves(times, async (batch) => {
+      const started = Date.now();
+      const r = await runHyperframes(["check", "--json", "--at", batch.join(",")], { env, cwd: out, browser: browser.path });
+      const got = readCheckReport(r.stdout ?? "") ?? savedCheckReport(out, started);
+      if (!got) {
+        fs.writeFileSync(path.join(out, "check.log"), (r.stdout || r.tail) + "\n");
+        throw new Error(`hyperframes check gave no readable report: ${lastLines(r.tail)}`);
+      }
+      return got;
+    }, onProgress);
+  });
   const errors = countedErrors(report, windows, covered);
   fs.writeFileSync(path.join(out, "check.log"), JSON.stringify({ errors, report }, null, 2) + "\n");
   if (errors.length) {

@@ -1,6 +1,6 @@
 # STATUS: IdeaToVideo
 
-Frissítve: 2026-12-08 (az Instagram tétel, DECISIONS 216, Phase 11 4. tétel kész; az első kézzel készült videó javításai, DECISIONS 209 és 212 között; az Identity célja, DECISIONS 207 és 208; thumbnail 429 javítás, DECISIONS 206; a következő lépés mindig látszik, DECISIONS 203 és 204, Phase 11 2. tétel kész; az új menü, DECISIONS 202; sorrend: előbb a napi használat, DECISIONS 201; stratégia, DECISIONS 199 és 200)
+Frissítve: 2026-12-09 (az Instagram tétel, DECISIONS 216, Phase 11 4. tétel kész; minden log átolvasva, a hosszú 3D videó ellenőrzése másodpercek alatt, DECISIONS 215; új thumbnail képmodell: Seedream 5.5 OpenRouteren, DECISIONS 214; a jelenetterv nem bukik el apróságon, DECISIONS 213; az első kézzel készült videó javításai, DECISIONS 209 és 212 között; az Identity célja, DECISIONS 207 és 208; thumbnail 429 javítás, DECISIONS 206; a következő lépés mindig látszik, DECISIONS 203 és 204, Phase 11 2. tétel kész; az új menü, DECISIONS 202; sorrend: előbb a napi használat, DECISIONS 201; stratégia, DECISIONS 199 és 200)
 
 End goal: helyben telepíthető asztali app, ami egy YouTube videót végigvisz ötlettől kész MP4-ig, a user saját gépén és kulcsaival, a HyperFrames motorral és a teljes HyperFrames registry katalógussal (234 komponens, DECISIONS 130).
 
@@ -19,6 +19,34 @@ Fázisok (PRD 13): 0 pipeline Node-ra (**kész**) · 1 Tauri váz, onboarding, c
 - **Identity, Goal:** új Instagram rész: handle és fiók típus, a Creator az ajánlott, egy mondatban. A kulcsszó és a DM a cél fölötte, nem kérdezi kétszer.
 - **Tesztek:** `runner/instagram.test.mjs` 16 jó. `npm test` és `cargo test`: lásd a merge utáni sort. Böngészős mock: ZG C2C Short CHECKLIST kulcsszóval (Copy gombok működnek), 16:9 lecke a csendes sorral, cél nélküli Identity Shortja.
 - **Következő lépés:** a hook változatok és az állítások ellenőrzése (`reports/prompts/ITV-hook-variants-prompt.md`), utána a Night shift a jóváhagyott forgatókönyv kapuval.
+
+## Now (2026-12-08, minden log átolvasva, a hibák javítva, DECISIONS 215)
+
+- **Az 1. lecke ellenőrzése:** a ZG C2C 1. lecke (explainer-3d, 80 jelenet) buildje tizenegyszer bukott el ezzel: "Check did not finish within its deadline". Az ok: a motor minden hangnál megnézi, változtathatja-e egy animáció a hangerőt, és a 3D jelenetek rajzoló objektuma (egy setter) gyanús volt neki, ezért az egész videót végiglépte 60 kocka per másodperccel, minden lépésnél 3D rajzolással. Most a rajzolás egy metóduson megy, a kép ugyanaz. Az 1. lecke másolatán a teljes ellenőrzés 25 másodperc, 0 hiba (eddig 120 másodperc után elbukott). Ugyanez a javítás a stick-world, archive-collage, night-case-file és Soft Clay presetekben. A renderben is gyorsít.
+- **Ha egy ellenőrzés mégis kifut az időből,** a pillanatokat két félben nézi újra, kell esetén tovább felezve.
+- **Ha egyik AI sem válaszol,** a hibaüzenet most megmondja szolgáltatásonként, miért (például: DeepSeek: no credit left, Grok: no model). Ha várással nem javul, nem írja azt, hogy "Try again later", hanem hogy tölts fel kreditet vagy válassz másik AI-t a Settings, AI Apps oldalon.
+- **A többi log:** errors.log, a napi logok (IdeaToVideo és RecCut), a projektek log.txt fájljai december 1 óta. Minden más hiba már javítva volt korábban (RecCut "Cannot allocate memory", a render 42 GB ideiglenes képe, "Pick a model", a jelenetterv), vagy nem az app hibája (nincs kredit, Gemini napi kvóta, ElevenLabs khmer, Stop gomb). A thumbnail hibákhoz nem nyúltam.
+- **Tesztek:** npm test 846 teszt, 844 jó, 2 kihagyva, 0 hiba. Új tesztek: `runner/build.test.mjs`, `runner/presets.test.mjs`, `runner/reliability.test.mjs`.
+- **Következő lépés:** Zoltán telepíti az új installert, és az 1. leckén megnyomja a Build gombot; utána render.
+
+## Now (2026-12-08, új thumbnail képmodell, DECISIONS 214)
+
+- **Alapértelmezett képmodell:** Seedream 5.5 OpenRouteren keresztül, a meglévő OpenRouter kerettel. Ára kb. 2 cent képenként, saját fotóval fotónként kb. 1 cent több; három thumbnail fotó nélkül kb. 6 cent. Elfogad referencia fotót (legfeljebb 3). Választható még: Seedream 5.0 Flash (OpenRouter, kicsit olcsóbb), Qwen Image 3 (OpenRouter, éles részletek), Seedream 5.5 Kie AI-on, a két Gemini modell, és az ingyenes "Made by code". Mindegyik alatt egy sor az árral.
+- **Szabályok, mint DECISIONS 206:** nincs kredit vagy elérte a kulcs a költési limitet: azonnal megáll, egy mondattal. Valódi sebességkorlát: legfeljebb 2 újrapróba, a job összesen legfeljebb 60 másodpercet vár. Ha egy fizetős kérésre nem jön válasz, soha nem küldi újra, a többit kód rajzolja. A képjob külön sávon fut, a forgatókönyvet nem blokkolja.
+- **A szöveg és a képötlet** a user saját AI láncán megy (DeepSeek az első). AI nélkül a címből: a saját kérdése ("What Is GoHighLevel?"), utána a legerősebb szavai. A képleírás soha nem nevez meg valós személyt, márkát vagy művészt.
+- **Az ingyenes thumbnail most:** mély mező a Brand fő színében, 3 vagy 4 nagy, vastag, nagybetűs szó a Brand betűtípusával, a kulcsszó a legélénkebb Brand színű blokkon, mellette a user kivágott fotója fehér körvonallal (a gépen készül), vagy fotó nélkül egy témához illő ikon egy körben. Három elrendezés, mindhárom más. A szavak 108 és 130 pixel között, ez a YouTube 168 pixeles telefonos listáján 14 és 17 pixel: olvasható.
+- **Őszinte eredmény:** ha a fizetős modell elbukott és a kép ingyen készült, a kép alatt ott áll: "Made free, drawn by code", az okkal, és egy gomb: "Try Seedream 5.5 through OpenRouter again", ami csak azt az egy képet kéri újra. Ellenőrizve a böngészős mockban (`?nocredit=1`).
+- **Licenc napló:** minden fizetős kép bekerül az `assets_license.json`-ba (modell, prompt, ár, dátum).
+- **Valós próba:** egy Seedream 5.5 thumbnail a "How to Stop Wasting Time on Busywork" teszt címre: 62 másodperc, 0,02 USD, a szöveg "Reclaim Your Hours". Telefon méretben is jól olvasható. A ZG C2C videó thumbnailjeihez nem nyúltam.
+- **Tesztek:** npm test 840 teszt, 837 jó, 3 kihagyva, 0 hiba (a merge előtt); npm run check 0 hiba; cargo test 57 jó. Új tesztek: `runner/thumbnail-model.test.mjs`.
+- **Következő lépés:** Zoltán megnyomja a Make 3 thumbnails gombot egy valódi videón (Seedream 5.5, egy saját fotóval kb. 8 cent), és megnézi, jó-e az arc. Utána Phase 11 Instagram tétele.
+
+## Now (2026-12-08, a jelenetterv nem bukik el apróságon, DECISIONS 213)
+
+- **Mi volt:** egy új ZG C2C videón a Scenes háromszor egymás után elbukott. Az AI terve kész volt, de két javítókör után is maradt benne egy 7 szavas felirat (6 fér), egy 4 szavas listaelem (3 fér), vagy egy sablon 6-szor (5 a határ). Ilyenkor az egész kifizetett terv elveszett, és hiba lett a vége.
+- **Most:** a túl hosszú feliratot a kód rövidíti, tagmondatnál ("One strange question"), és a táblázat kiírja, mit rövidített. A sablon ismétlése csak figyelmeztetés. Ha a terv mégsem megy át, nincs második fizetős próba: azonnal elkészül az ingyenes terv, egy mondattal a Preview fülön. A Scenes lépés így nem ér véget hibával.
+- **Tesztek:** npm test 830 teszt, 828 jó, 2 kihagyva, 0 hiba. A hibás videó másolatán, hamis AI-val: 3 hívás, utána az ingyenes terv, 49 jelenet.
+- **Következő lépés:** Zoltán újra megnyomja a Plan again with AI gombot a videón; az 1. lecke befejezése a lenti lépések szerint.
 
 ## Now (2026-12-08, az első kézzel készült videó javításai, DECISIONS 209 és 212 között)
 

@@ -796,8 +796,15 @@ async fn run_runner(app: AppHandle, command: String, mut request: Value) -> Resu
         .and_then(Value::as_array)
         .map(|a| a.iter().filter_map(|v| v.as_str().map(str::to_string)).collect())
         .unwrap_or_default();
-    // the thumbnail's words are a text job too: DeepSeek first when it is saved (DECISIONS 211)
-    let other_ai = if runner::asks_ai(&command) || command == "thumbnail-make" { keys::other_ai(key_name.as_deref(), info.identity.as_deref(), app_only, &order) } else { None };
+    // the thumbnail's words are a text job too, through the whole AI chain in its order (DECISIONS
+    // 211, 214): its key pays for the pictures, so it does not take a text key out of the chain
+    let other_ai = if command == "thumbnail-make" {
+        keys::other_ai(None, info.identity.as_deref(), app_only, &order)
+    } else if runner::asks_ai(&command) {
+        keys::other_ai(key_name.as_deref(), info.identity.as_deref(), app_only, &order)
+    } else {
+        None
+    };
     let result = run_command(app.clone(), command, request, resolved.map(|(k, _)| k), Some((info, class)), other_ai).await;
     if let (true, Some(dir), Ok(_)) = (auto, project, &result) {
         tauri::async_runtime::spawn(auto_backup(app, dir, owner_folder, later));

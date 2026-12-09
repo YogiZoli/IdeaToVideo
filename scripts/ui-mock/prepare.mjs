@@ -66,6 +66,8 @@ fs.writeFileSync(path.join(out, "brand-import.json"), JSON.stringify({ card: imp
 const shots = path.join(previewDir({ ...process.env, ITV_DATA_DIR: process.env.ITV_DATA_DIR ?? path.join(process.env.LOCALAPPDATA ?? "", "app.ideatovideo.desktop") }), "review", "snapshots");
 fs.mkdirSync(path.join(out, "preview"), { recursive: true });
 if (fs.existsSync(shots)) fs.readdirSync(shots).filter((f) => f.endsWith(".png")).sort().forEach((f, i) => fs.copyFileSync(path.join(shots, f), path.join(out, "preview", `${i + 1}.png`)));
+// The Thumbnail page's pictures (?nocredit=1, DECISIONS 214): the same stills, under the names the mock uses.
+for (const n of [1, 2, 3]) for (const kind of ["paid", "free"]) if (fs.existsSync(path.join(out, "preview", `${n}.png`))) fs.copyFileSync(path.join(out, "preview", `${n}.png`), path.join(out, "preview", `thumb-${kind}-${n}.jpg`));
 // The Motion wizard's data, and the last real Motion preview video, if any.
 const recommended = recommendMood(card);
 {
