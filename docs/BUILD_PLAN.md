@@ -441,7 +441,7 @@ daily use first, new builds later. Order changed again on 2026-12-08 (DECISIONS 
 | | **Hand made tests and their fixes** (`reports/prompts/ITV-first-video-fixes-prompt.md`): Zoltan makes the first videos by hand, the fixes they show come first. First round done 2026-12-08 (DECISIONS 209 to 212): the render streams with a true bar, the AI chain skips dead keys with DeepSeek first, the free scene plan mixes the preset's shapes, Edit and Update without AI on the Preview, the avatar cut to its words at every call place, Delete a video to the recycle bin. Open from it: the free plan does not yet put the face or B-roll between its cards. | first round done |
 | 3 | **The Identity's goal.** One goal per Identity in `<identity>/goal.json` (free lead magnet, paid offer, affiliate link or just subscribe; a name, the link, what the viewer gets, an optional comment keyword), on Identity, Goal. Every video uses it by itself: the script's last call, the description's first link, the Publishing Card's new pinned comment, the keyword replies in comments.txt. A video may set its own on its Script tab. The old Settings landing page fields moved into it once. Prompt: `reports/prompts/ITV-identity-goal-prompt.md`. Done 2026-12-08 (DECISIONS 207, 208): `runner/goal/`, `app/src/lib/goal/`. | done |
 | 4 | **Instagram track.** Every Short is also an Instagram Trial Reel from the same 9:16 MP4: its Publishing Card gets an Instagram block (caption with the affiliate line first for an affiliate goal, the goal's comment keyword, the DM text, the ManyChat Bot Fields, a cover, the Trial Reel checklist, warnings for Instagram's limits); a 16:9 video one quiet line; the handle and account type on Identity, Goal. Text only, nothing posted. Prompt: `reports/prompts/ITV-instagram-track-prompt.md`. Done 2026-12-08 (DECISIONS 216): `runner/instagram/`, `app/src/lib/InstagramBlock.svelte`. | done |
-| 5 | **Night shift with the script approved gate.** The Night shift takes only videos whose script Zoltan approved; Shorts first. Prompt: `reports/prompts/ITV-night-shift-prompt.md`. | later |
+| 5 | **Night shift with the script approved gate.** The Night shift takes only videos whose script Zoltan approved himself (`scriptApproved`), checked when picked and again right before the run; it never writes a script. Any format, not Shorts first (DECISIONS 217 replaces that line of 200): every approved video is ticked, 16:9 and 9:16 alike, with its format, length and time; the card says how many run, how long, how many wait for an approval and the ElevenLabs credits; a paid service out of quota makes that video wait and the night goes on; the morning list adds "N videos were skipped: their script is not approved yet." Prompt: `reports/prompts/ITV-night-shift-prompt.md`. Done 2026-12-09 (DECISIONS 217, 218): `runShift` and `planLines` in `app/src/lib/night.ts`, `nightNeeds` in `runner/channels/night.mjs`. | done |
 | 6 | **Cloud render.** One measured test render (HyperFrames' official cloud on HeyGen, and boat.dev), then a render adapter with a swappable provider; the computer can be off after the upload. Not Railway, not Tella. Not urgent. | later |
 
 ## Later (Zoltan's list, 2026-11-05, nothing of it is built)
@@ -461,7 +461,7 @@ In the order he liked them. Each one starts only when he says so.
 
 ## Next step
 
-Phase 11, the hook versions and the claims check (prompt: `reports/prompts/ITV-hook-variants-prompt.md`): optional hook
-versions for a Short, so the Instagram Trial Reels (DECISIONS 216) can test which hook pulls, and a check of the claims
-a script makes. Then item 5, the Night shift with the script approved gate (`reports/prompts/ITV-night-shift-prompt.md`),
-then item 6, cloud render. Phase 9 (macOS build on a Mac) stays open.
+Phase 11 item 5 is done (DECISIONS 217): Zoltan tries the Night shift on one long lesson and one or two Shorts with
+approved scripts, in the installed app. Held, not decided: the hook versions prompt
+(`reports/prompts/ITV-hook-variants-prompt.md`), which may belong to a separate Instagram app. Later, only when Zoltan
+says so: item 6, cloud render. Phase 9 (macOS build on a Mac) stays open.
