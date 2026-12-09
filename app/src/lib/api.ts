@@ -308,7 +308,7 @@ export const saveGoal = (goal: Goal | null) => runner<GoalState>("goal-save", { 
 export const previewGoal = (goal: Goal | null) => runner<{ preview: GoalPreview | null; error: string | null }>("goal-preview", { goal });
 export const saveVideoGoal = (projectDir: string, goal: Goal | null) => runner<{ goal: VideoGoalState | null }>("goal-video-save", { projectDir, goal });
 
-// The Instagram Trial Reel texts of a Short (runner/instagram/, DECISIONS 214). Text only: the app
+// The Instagram Trial Reel texts of a Short (runner/instagram/, DECISIONS 216). Text only: the app
 // never posts to Instagram and never sends anything to a comment to DM tool.
 export type InstagramBotField = { field: "keyword" | "link" | "dm_text" | "offer_name"; value: string };
 export type InstagramShort = {

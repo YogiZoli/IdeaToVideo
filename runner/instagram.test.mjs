@@ -1,4 +1,4 @@
-// instagram.test.mjs: the Instagram Trial Reel texts of a Short (DECISIONS 214). The caption with
+// instagram.test.mjs: the Instagram Trial Reel texts of a Short (DECISIONS 216). The caption with
 // and without a goal keyword, the affiliate line first in the caption and in the DM, the four
 // Bot Fields, at most 5 hashtags, the caption length limit, the rule made texts with no AI and
 // with a failing AI, the AI's words in the code's shape, a 16:9 video with only the quiet line,

@@ -1,6 +1,6 @@
 <script lang="ts">
   // InstagramBlock: the Instagram part of a video's Publishing Card on the Your video tab (Phase 11
-  // item 4, DECISIONS 214). A Short's MP4 is the Trial Reel: the caption, the comment keyword, the
+  // item 4, DECISIONS 216). A Short's MP4 is the Trial Reel: the caption, the comment keyword, the
   // DM text, the ManyChat Bot Fields, the cover and the checklist, each with Copy. A 16:9 video
   // gets one quiet line. Text only: nothing is posted to Instagram and nothing is sent to any
   // comment to DM tool. The rule made texts are there at once; the AI writes them once by itself

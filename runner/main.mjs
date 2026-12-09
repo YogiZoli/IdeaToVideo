@@ -453,7 +453,7 @@ function latestVideo(projectDir, identityDir = null) {
     calls,
     syntheticMedia,
     youtube: youtubeTexts(projectDir, file, identityDir),
-    // the Instagram Trial Reel texts of a Short, or the quiet line of a 16:9 video (DECISIONS 214)
+    // the Instagram Trial Reel texts of a Short, or the quiet line of a 16:9 video (DECISIONS 216)
     instagram: (() => {
       try {
         return instagram.instagramView(projectDir, file, identityDir);
@@ -827,7 +827,7 @@ const commands = {
     }
   },
   // A ONE Video's own goal (the Script tab): an object sets it, null goes back to the Identity's.
-  // The Instagram Trial Reel texts of a Short (DECISIONS 214): with the AI, else by rule. Only
+  // The Instagram Trial Reel texts of a Short (DECISIONS 216): with the AI, else by rule. Only
   // text: nothing is posted and nothing is sent to any tool.
   "instagram-make": async ({ projectDir, identityDir, file = null, llm = null }) => {
     const video = file ?? latestVideo(projectDir, identityDir)?.file;

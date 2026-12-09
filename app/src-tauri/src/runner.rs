@@ -90,7 +90,7 @@ const COMMANDS: &[(&str, Option<&[&str]>)] = &[
     ("goal-save", None),
     ("goal-preview", None),
     ("goal-video-save", None),
-    // the Instagram Trial Reel texts of a Short (DECISIONS 214): text only, never posted
+    // the Instagram Trial Reel texts of a Short (DECISIONS 216): text only, never posted
     ("instagram-make", Some(&["llm", "provider"])),
     ("instagram-settings", None),
     ("instagram-settings-save", None),

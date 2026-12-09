@@ -1,5 +1,5 @@
 // instagram/index.mjs: the Instagram Trial Reel texts of a Short, with its files and the AI
-// (Phase 11 item 4, DECISIONS 214). The words are in instagram/text.mjs.
+// (Phase 11 item 4, DECISIONS 216). The words are in instagram/text.mjs.
 //
 //   out/video-<stamp>.instagram.json   what the Your video tab shows (instagram-texts/1)
 //   out/video-<stamp>.instagram.txt    the same for people, next to the card

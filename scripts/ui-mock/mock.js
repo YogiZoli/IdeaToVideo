@@ -35,7 +35,7 @@ const SHOTMAP = { warning: null, summary: { shots: 4, broll: 1, hero: 1, overrid
   { id: "S3@10.2", n: 4, start: 10.2, seconds: 5, said: "An old steam engine crossed the valley at dawn.", kind: "broll", block: "Rising words", override: false, call: false, camera: "The channel's move", transition: "The channel's change", hero: false, source: null, license: null, paid: null, entrances: [], flow: null, hero: true, kind: "broll", source: "Free still, moved in 2.5D", license: "Public Domain", camera: "2.5D push-in", flow: { on: true, prompt: "A clear view of old steam engine crossed valley dawn, one continuous shot, one slow camera move, soft natural light, no text, no logos. 16:9, 5 seconds.", seconds: 5, clip: null, name: null, short: false } },
 ] };
 if (q.get("short")) project.recipe = { ...(project.recipe ?? { engine: "script", preset: "motion-frames" }), format: "short", shortSeconds: 30 };
-// The Instagram block of the test video (DECISIONS 214): the real texts (runner/instagram/text.mjs).
+// The Instagram block of the test video (DECISIONS 216): the real texts (runner/instagram/text.mjs).
 // ?short=1 a Short, else the quiet line; after "Write it with AI" a fixed AI answer.
 async function mockInstagram(used) {
   const I = await import("/instagram-text.mjs");
@@ -365,7 +365,7 @@ window.__TAURI_INTERNALS__ = {
           if (video) {
             const summary = `In this video: ${project.title}.`;
             video.youtube = { titles: [project.title], title: project.title, summary, description: [...T.descriptionLines(used, { youtubeUrl: active()?.channel?.youtubeUrl ?? null }), summary, "", video.chapters].join("\n"), tags: ["gohighlevel"], pinnedComment: T.pinnedComment(used, { youtubeUrl: active()?.channel?.youtubeUrl ?? null }) };
-            // ?short=1: a Short, so the Instagram block; else the quiet line (DECISIONS 214). ?avatar=1: an AI avatar.
+            // ?short=1: a Short, so the Instagram block; else the quiet line (DECISIONS 216). ?avatar=1: an AI avatar.
             video.instagram = await mockInstagram(used);
             video.aiAvatar = !!q.get("avatar");
           }

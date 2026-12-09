@@ -36,7 +36,7 @@
   }
   onMount(load);
 
-  // Instagram (DECISIONS 214): the handle and the account type. The keyword and the DM come from
+  // Instagram (DECISIONS 216): the handle and the account type. The keyword and the DM come from
   // the goal above, never from a second place.
   let ig = $state<InstagramSettingsView | null>(null);
   let igDraft = $state<InstagramSettings>({ handle: null, accountType: "creator" });

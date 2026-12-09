@@ -214,7 +214,7 @@
         {/if}
       </div>
 
-      <!-- a Short is also an Instagram Trial Reel; a 16:9 video gets one quiet line (DECISIONS 214) -->
+      <!-- a Short is also an Instagram Trial Reel; a 16:9 video gets one quiet line (DECISIONS 216) -->
       <InstagramBlock {app} {dir} file={video.file} instagram={video.instagram ?? null} {openPage} />
 
       <details class="block">

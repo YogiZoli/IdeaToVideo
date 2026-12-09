@@ -1,12 +1,12 @@
 # STATUS: IdeaToVideo
 
-Frissítve: 2026-12-08 (az Instagram tétel, DECISIONS 214, Phase 11 4. tétel kész; az első kézzel készült videó javításai, DECISIONS 209 és 212 között; az Identity célja, DECISIONS 207 és 208; thumbnail 429 javítás, DECISIONS 206; a következő lépés mindig látszik, DECISIONS 203 és 204, Phase 11 2. tétel kész; az új menü, DECISIONS 202; sorrend: előbb a napi használat, DECISIONS 201; stratégia, DECISIONS 199 és 200)
+Frissítve: 2026-12-08 (az Instagram tétel, DECISIONS 216, Phase 11 4. tétel kész; az első kézzel készült videó javításai, DECISIONS 209 és 212 között; az Identity célja, DECISIONS 207 és 208; thumbnail 429 javítás, DECISIONS 206; a következő lépés mindig látszik, DECISIONS 203 és 204, Phase 11 2. tétel kész; az új menü, DECISIONS 202; sorrend: előbb a napi használat, DECISIONS 201; stratégia, DECISIONS 199 és 200)
 
 End goal: helyben telepíthető asztali app, ami egy YouTube videót végigvisz ötlettől kész MP4-ig, a user saját gépén és kulcsaival, a HyperFrames motorral és a teljes HyperFrames registry katalógussal (234 komponens, DECISIONS 130).
 
 Fázisok (PRD 13): 0 pipeline Node-ra (**kész**) · 1 Tauri váz, onboarding, config és kulcstár, LLM (**kész, PR #2**) · 2 teljes menet a UI-ban (**kész, 2026-10-06, PR a main felé, merge-ölve**) · 3 pilot (**kész, 2026-10-07, PR #5**) · 4 kiadás (README kész; a többi később).
 
-## Now (2026-12-08, Instagram Trial Reel, DECISIONS 214, Phase 11 4. tétel kész)
+## Now (2026-12-08, Instagram Trial Reel, DECISIONS 216, Phase 11 4. tétel kész)
 
 - **Minden Short Instagram Trial Reel is, ugyanabból az MP4-ből.** Nincs új render. Az app csak szöveget készít: semmit nem posztol, semmit nem küld a ManyChatnek vagy a GoHighLevelnek, nincs Instagram belépés.
 - **Hol találod:** a Short Your video fülén, a YouTube rész alatt: "Instagram Trial Reel" blokk. Benne: a caption, a komment kulcsszó, a DM szöveg, a "ManyChat Bot Fields" (keyword, link, dm_text, offer_name), a borítókép javaslat, és a "Post it as a Trial Reel" lépései, mindegyik mellett Copy. Ugyanez fájlban a videó mellett: `out/video-<időbélyeg>.instagram.txt`. Settings, Import & Export is felsorolja.

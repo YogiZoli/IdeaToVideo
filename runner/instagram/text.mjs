@@ -1,4 +1,4 @@
-// instagram/text.mjs: the Instagram Trial Reel texts of a Short (Phase 11 item 4, DECISIONS 214),
+// instagram/text.mjs: the Instagram Trial Reel texts of a Short (Phase 11 item 4, DECISIONS 216),
 // with no file and no Node module, so the browser mock (scripts/ui-mock) runs the same code as
 // the app. instagram/index.mjs adds the files, the video's facts and the AI.
 //
@@ -18,7 +18,7 @@ import { keywordInfo } from "../cta/catalog.mjs";
 
 export const INSTAGRAM_SCHEMA = "instagram-texts/1";
 
-// Instagram's limits, as checked on 2026-12-08 (DECISIONS 214). The caption takes 2,200
+// Instagram's limits, as checked on 2026-12-08 (DECISIONS 216). The caption takes 2,200
 // characters and shows about the first 125 above "more"; a post takes at most 5 hashtags.
 // A Reel over 3 minutes is not shown to people who do not follow you, so a Trial Reel keeps
 // to 3 minutes. Meta names no upload size for Reels in the app; 4 GB is its ads limit.

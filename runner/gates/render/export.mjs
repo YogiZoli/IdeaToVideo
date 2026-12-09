@@ -6,7 +6,7 @@
 //   out/video-<stamp>.srt           upload it in YouTube Studio as subtitles
 //   out/video-<stamp>.chapters.txt  paste it into the video description
 //   out/video-<stamp>.card.json  and .comments.txt (publish.mjs)
-//   out/video-<stamp>.instagram.txt  and .json, a Short only (instagram/, DECISIONS 214)
+//   out/video-<stamp>.instagram.txt  and .json, a Short only (instagram/, DECISIONS 216)
 
 import fs from "node:fs";
 import path from "node:path";
