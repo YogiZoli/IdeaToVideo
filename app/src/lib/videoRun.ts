@@ -12,14 +12,17 @@ import type { Series } from "./course/course";
 import type { TabId } from "./tabs";
 
 export type RunData = {
-  project: { title: string; recipe?: Recipe | null; start?: { research: boolean } | null; series?: Series | null; gates: Record<string, { state: string; mode?: string | null }> };
+  project: { title: string; recipe?: Recipe | null; start?: { research: boolean } | null; series?: Series | null; scriptApproved?: { at?: string } | null; gates: Record<string, { state: string; mode?: string | null }> };
   brief: { targetLengthMin?: number } | null;
   scriptMarkdown: string | null;
   researchState?: string | null;
 };
 
-/** Where the run stopped: at the Preview, past it, at the brief, at a script to write, at the avatar's price. */
-export type RunEnd = "preview" | "video" | "brief" | "offline" | "avatar";
+/**
+ * Where the run stopped: at the Preview, past it, at the brief, at a script to write, at the avatar's
+ * price, or (the Night shift only) at a script that is not approved by you.
+ */
+export type RunEnd = "preview" | "video" | "brief" | "offline" | "avatar" | "script";
 
 export type RunCtx = {
   dir: string;
@@ -34,6 +37,12 @@ export type RunCtx = {
   offline: (text: string) => void;
   /** The avatar costs money: go on, stop the run, or leave it for later ("wait", the Night shift). */
   approveAvatar: (price: string) => Promise<boolean | "wait">;
+  /**
+   * The Night shift (DECISIONS 217): only a script you approved yourself is made. The run never
+   * writes a script and never approves one; a script not approved ends the run at "script". A paid
+   * voice out of quota is not swapped for the free voice: the video waits for you.
+   */
+  night?: boolean;
 };
 
 export const stoppedByUser = (e: unknown) => errorCode(errorText(e)) === "ITV-STOPPED" || /you stopped it/.test(errorText(e));
@@ -94,9 +103,12 @@ export async function runRecipeVideo(c: RunCtx): Promise<RunEnd> {
     if (!approved(gate)) await runner("approve-gate", { projectDir: c.dir, gate });
     await c.load();
   };
+  // the Night shift: nothing at all, not the research, not the script, unless you approved the script
+  if (c.night && !(approved("script") && data().project.scriptApproved)) return "script";
   await runner("autopilot-mark", { projectDir: c.dir, on: true });
-  // Research comes first, and the run waits for the brief: one click goes on
-  if (data().project.start?.research && data().researchState !== "approved") {
+  // Research comes first, and the run waits for the brief: one click goes on. A script you approved
+  // needs no brief any more, so the Night shift goes past it.
+  if (data().project.start?.research && data().researchState !== "approved" && !c.night) {
     if (!data().researchState) {
       c.step("Researching");
       c.show("research", "recipe");
@@ -128,7 +140,7 @@ export async function runRecipeVideo(c: RunCtx): Promise<RunEnd> {
   if (!approved("voice")) {
     c.step(recipe.voice.provider === "kokoro" ? "The free voice is reading the script" : "Reading the script aloud");
     c.show("voice", "recipe");
-    await runner("make-voice", { projectDir: c.dir, narrator: { provider: recipe.voice.provider, voice: recipe.voice.voice }, music: null });
+    await runner("make-voice", { projectDir: c.dir, narrator: { provider: recipe.voice.provider, voice: recipe.voice.voice }, music: null, ...(c.night ? { waitOnQuota: true } : {}) });
     if (recipe.music.on) {
       c.step("Adding the music");
       await addMusic(c, recipe);

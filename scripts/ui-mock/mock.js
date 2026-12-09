@@ -202,6 +202,31 @@ const zgBoard = (projectsDir) => ZG.map((pl, k) => ({ slug: pl.slug, title: pl.t
 const SERIES = { courseSlug: "test-sourdough-in-a-weekend", courseTitle: "TEST Sourdough in a Weekend", lessonId: "m1-l2", playlistPosition: 2, playlistCount: 4, playlistId: "PLxxxxxxxxxxxxxxxx", playlistUrl: PLAYLIST };
 if (courseHere) project.series = SERIES;
 const coursePreview = async () => { const p = await (await fetch("/course-preview.json")).json(); return { ...p, lessons: p.lessons.map((l) => ({ ...l, exists: courseHere })), newCount: courseHere ? 0 : p.lessons.length, existingCount: courseHere ? p.lessons.length : 0 }; };
+// ?night=1: the Night shift with the script gate (DECISIONS 217). One 12 minute 16:9 lesson and two Shorts
+// of one playlist, their scripts written, none approved yet: approve on each one's Script tab, then start
+// the shift on Today. ?nightok=1 approves the lesson and the first Short already. Each video keeps its own
+// gates here; the shared `project` is pointed at the video in use (`nightUse`).
+const nightRecipe = (format) => ({ engine: "script", preset: "motion-frames", voice: { provider: "kokoro", voice: "af_heart" }, avatar: { on: false, lookId: null }, music: { on: false, source: "synth", mood: "calm" }, broll: { on: false }, freeOnly: false, format, ...(format === "short" ? { shortSeconds: 60, targetLengthMin: 1 } : { targetLengthMin: 12 }) });
+const NIGHT = q.get("night") ? Object.fromEntries([
+  ["C:/P/My Identity/ghl-lesson-1", "TEST GoHighLevel lesson 1: what it replaces", "long", 722, 1, true],
+  ["C:/P/My Identity/ghl-short-1", "TEST Short: one tool instead of five", "short", 55, 2, true],
+  ["C:/P/My Identity/ghl-short-2", "TEST Short: your first automation", "short", 48, 3, false],
+].map(([dir, title, format, seconds, position, ok]) => [dir, { dir, title, format, seconds, position, recipe: nightRecipe(format), render: null, scriptApproved: q.get("nightok") && ok ? { at: "2026-12-09T19:00:00Z" } : null, gates: { script: { state: q.get("nightok") && ok ? "approved" : "pending", mode: "custom" }, voice: { state: "todo" }, scenes: { state: "todo" }, avatar: { state: "todo" }, review: { state: "todo" } } }])) : {};
+let nightNow = null;
+function nightUse(dir) {
+  if (nightNow) nightNow.scriptApproved = project.scriptApproved ?? null;
+  nightNow = NIGHT[dir] ?? nightNow;
+  if (!nightNow) return;
+  Object.assign(project, { title: nightNow.title, gates: nightNow.gates, recipe: nightNow.recipe, render: nightNow.render });
+  if (nightNow.scriptApproved) project.scriptApproved = nightNow.scriptApproved;
+  else delete project.scriptApproved;
+}
+const nightWork = (v) => Math.round(v.seconds * 1.2 + 45 + (v.seconds / 4) * 7.5);
+function nightCandidatesMock() {
+  nightUse(null);
+  const videos = Object.values(NIGHT).filter((v) => !(v.render?.state === "done" && v.gates.review.state === "approved")).map((v) => ({ dir: v.dir, title: v.title, status: v.scriptApproved ? "Script approved" : "Scripted", position: v.position, engine: "script", approved: !!v.scriptApproved, reason: v.scriptApproved ? null : "Its script is not approved by you yet.", format: v.format, seconds: v.seconds, workSeconds: nightWork(v), elevenChars: 0, avatar: false }));
+  return { groups: videos.length ? [{ key: "playlist:ghl", title: "Playlist: TEST GoHighLevel basics", videos }] : [] };
+}
 const jobs = q.get("otherjob") ? [{ id: 1, command: "render-video", identity: "voxflow", identityName: "VoxFlow", project: "C:/P/VoxFlow/2026-10-01_first", state: "running" }] : [];
 const replies = {
   "load-project": { project, brief: null, scriptMarkdown: "# T\n", latestVideo: null, stills: [], voiceInfo: null, researchState: q.get("research") ? "pending" : null },
@@ -344,6 +369,14 @@ window.__TAURI_INTERNALS__ = {
       case "run_runner":
         if (typeof args.request.projectDir !== "undefined" && typeof args.request.projectDir !== "string") throw "projectDir must be a string";
         if (args.command in LONG) await longJob(args.command, args.request);
+        if (q.get("night")) {
+          if (args.command === "night-candidates") return nightCandidatesMock();
+          if (args.command === "night-prepare") { nightUse(null); const v = NIGHT[args.request.projectDir]; return { approved: !!v?.scriptApproved, recipe: v?.recipe ?? null }; }
+          if (NIGHT[args.request.projectDir]) {
+            nightUse(args.request.projectDir);
+            if (args.command === "render-video") { nightNow.render = project.render = { state: "done" }; }
+          }
+        }
         if (args.command === "health-check") return { at: new Date().toISOString(), online: !q.get("sick"), problems: q.get("sick") ? 2 : 0, items: [
           { id: "ai", label: "AI text", state: "ok", detail: "Gemini" },
           { id: "heygen", label: "HeyGen", state: "note", fix: "No key. Videos are made without an avatar." },

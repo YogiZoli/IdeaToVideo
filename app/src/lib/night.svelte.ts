@@ -1,5 +1,6 @@
-// night.svelte.ts: the Night shift's run (DECISIONS 182). One video at a time, all the way to the
-// finished MP4, while the app stays open. Its own ElevenLabs voice may cost credits, Zoltan approved
+// night.svelte.ts: the Night shift's run (DECISIONS 182, 217). One video at a time, all the way to the
+// finished MP4, while the app stays open. Only a video whose script you approved yourself is made: it is
+// checked when you pick it and again right before it runs. The night never writes a script. Its own ElevenLabs voice may cost credits, Zoltan approved
 // that. HeyGen and paid clips never run: an avatar waits for a yes in the morning, B-roll is free only.
 // Nothing is published or sent. The shift is a file, so after a restart it goes on from the last
 // finished step. It lives here, not in a page, so it keeps going whatever is on screen, and keeps the
@@ -10,7 +11,7 @@ import { log } from "./logger";
 import { notifyDone } from "./notify";
 import { pilots } from "./work.svelte";
 import { runRecipeVideo, stoppedByUser, type RunCtx, type RunData } from "./videoRun";
-import { counts, morningLine, newShift, nextItem, WAITS, type NightItem, type NightShift } from "./night";
+import { counts, morningLine, newShift, runShift, WAITS, type NightItem, type NightShift, type NightSkip } from "./night";
 
 export const night = $state<{ shift: NightShift | null; running: boolean; step: string; stopping: boolean }>({ shift: null, running: false, step: "", stopping: false });
 
@@ -27,7 +28,9 @@ async function makeOne(item: NightItem, b: Base): Promise<Partial<NightItem>> {
     pilots[dir] = label;
   };
   setStep("Starting");
-  await runner("night-prepare", { projectDir: dir });
+  // the second look at the gate: the script may have been saved again since it was picked
+  const prep = await runner<{ approved: boolean }>("night-prepare", { projectDir: dir });
+  if (!prep.approved) return { status: "waiting", skipped: true, ...WAITS.changed };
   let data: (RunData & { project: RunData["project"] & { render?: { state: string } | null } }) | null = null;
   const load = async () => {
     data = await runner("load-project", { projectDir: dir });
@@ -44,10 +47,12 @@ async function makeOne(item: NightItem, b: Base): Promise<Partial<NightItem>> {
     step: setStep,
     offline: () => {},
     approveAvatar: async () => "wait",
+    night: true,
   };
   // recordings never run at night (DECISIONS 184): nightCandidates leaves them out
   if (data!.project.recipe?.engine === "recorded") throw new Error("A recording is edited in RecCut, not at night.");
   const end = await runRecipeVideo(ctx);
+  if (end === "script") return { status: "waiting", skipped: true, ...WAITS.changed };
   if (end === "brief" || end === "offline" || end === "avatar") return { status: "waiting", ...WAITS[end] };
   await load();
   if (data!.project.render?.state === "done" && end === "video") return { status: "ready", page: "video" };
@@ -65,33 +70,26 @@ async function run(b: Base) {
   night.running = true;
   night.stopping = false;
   try {
-    for (let item = nextItem(night.shift); item && !night.stopping; item = nextItem(night.shift)) {
-      item.status = "running";
-      await save(b);
-      log("night_video", { title: item.title });
-      try {
-        Object.assign(item, await makeOne(item, b));
-      } catch (e) {
-        if (stoppedByUser(e) || night.stopping) {
-          item.status = "queued";
-          night.stopping = true;
-        } else {
-          // one video that fails never stops the others
-          item.status = "failed";
-          item.reason = errorText(e);
-          log("night_video_failed", { title: item.title, error: item.reason }, "warn");
+    await runShift(night.shift, {
+      make: async (item) => {
+        try {
+          return await makeOne(item, b);
+        } finally {
+          delete pilots[item.dir];
         }
-        await runner("autopilot-mark", { projectDir: item.dir, on: false }).catch(() => {});
-      } finally {
-        delete pilots[item.dir];
-      }
-      await save(b).catch(() => {});
-    }
-    night.shift.state = night.stopping ? "stopped" : "done";
-    night.shift.finishedAt = new Date().toISOString();
-    await save(b).catch(() => {});
+      },
+      save: () => save(b),
+      stopping: () => night.stopping,
+      stop: () => {
+        night.stopping = true;
+      },
+      stoppedByUser,
+      text: errorText,
+      after: (item) => runner("autopilot-mark", { projectDir: item.dir, on: false }),
+      log: (event, data) => log(event, data, event === "night_video" ? "info" : "warn"),
+    });
     log("night_finished", { ...counts(night.shift), state: night.shift.state });
-    if (!night.stopping) notifyDone("The night shift is done", morningLine(night.shift));
+    if (night.shift.state === "done") notifyDone("The night shift is done", morningLine(night.shift));
   } finally {
     night.running = false;
     night.stopping = false;
@@ -99,9 +97,10 @@ async function run(b: Base) {
   }
 }
 
-export function startNight(app: AppState, videos: { dir: string; title: string }[]) {
+/** `videos`: the ticked ones, each with an approved script; `skipped`: the ones whose script is not approved. */
+export function startNight(app: AppState, videos: { dir: string; title: string; format?: string; seconds?: number }[], skipped: NightSkip[] = []) {
   if (night.running || !videos.length) return;
-  night.shift = newShift(videos);
+  night.shift = newShift(videos, new Date().toISOString(), skipped);
   return run(baseOf(app));
 }
 

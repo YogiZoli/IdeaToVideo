@@ -339,7 +339,7 @@
                single video now and the week batch. The recipe is on Identity, Recipe. -->
           {#key deletions}<TodayVideo {app} {openProject} {openVideoAt} videos={() => show("projects")} {goto} />{/key}
           <Home {app} {openProject} videos={() => show("projects")} deleted={() => deletions++} />
-          {#key deletions}<div id="sec-night"><NightShift {app} {openProject} /></div>{/key}
+          {#key deletions}<div id="sec-night"><NightShift {app} {openProject} {openVideoAt} /></div>{/key}
           <ChannelStudio {app} saved={take} {openProject} {goto} part="today" />
           <p class="editorline" id="sec-reccut">Edit a recording? Open RecCut.</p>
         {/if}

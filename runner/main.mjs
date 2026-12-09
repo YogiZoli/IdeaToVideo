@@ -1162,7 +1162,7 @@ const commands = {
   "voice-sample": async ({ narrator, language }) => ({ file: await voiceSample({ narrator, apiKey: key(), language, dir: path.join(dataDir(), "voice-previews") }) }),
 
   // Gate 2: narration + music, approved as one artifact.
-  "make-voice": async ({ projectDir, identityDir, narrator, music }) => {
+  "make-voice": async ({ projectDir, identityDir, narrator, music, waitOnQuota = false }) => {
     let project = setGate(loadProject(projectDir), "voice", { state: "running", mode: "recommended" });
     saveProject(projectDir, project);
     appendLog(projectDir, `voice: ${narrator?.provider}/${narrator?.voice ?? "?"}${music ? `, music ${music}` : ""}`);
@@ -1186,6 +1186,9 @@ const commands = {
         // a paid voice that fails or has no budget: the free voice reads it, and the
         // Preview says so. It reads English only (DECISIONS 133): another language stops here.
         if (narrator?.provider === "kokoro" || !String(project.language).toLowerCase().startsWith("en") || !serviceFailed(e)) throw e;
+        // the Night shift (DECISIONS 217): a voice out of quota or rate limited waits for you, it is
+        // not swapped for the free voice while nobody is there to hear it
+        if (waitOnQuota && (e?.quota || e?.rate)) throw e;
         appendLog(projectDir, `voice: ${narrator?.provider} failed, ${e.message}; the free voice reads it`);
         addNote(projectDir, "voice", `The free voice on this computer read the narration, because ${narrator?.provider === "gemini" ? "Gemini" : "ElevenLabs"} did not work: ${friendlyMessage(e)}`);
         emit({ event: "progress", step: "retry", message: "The paid voice did not work, so the free voice is reading it." });
@@ -1859,7 +1862,7 @@ const commands = {
   // script in. With a script the Script step is done; with an idea it comes
   // next. The UI's run (ProjectView) does the rest.
   // The Night shift (channels/night.mjs, DECISIONS 182)
-  "night-candidates": async ({ projectsDir }) => nightCandidates(projectsDir),
+  "night-candidates": async ({ projectsDir, identityDir }) => nightCandidates(projectsDir, identityDir),
   "night-load": async ({ projectsDir }) => ({ shift: loadShift(projectsDir) }),
   "night-save": async ({ projectsDir, shift }) => ({ shift: saveShift(projectsDir, shift) }),
   "night-clear": async ({ projectsDir }) => clearShift(projectsDir),
