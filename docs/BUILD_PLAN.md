@@ -453,6 +453,9 @@ In the order he liked them. Each one starts only when he says so.
 3. **A documentary style for recordings,** the app's own preset, chosen once in Kind of recording, so editing stays one button. Never separate tool buttons. Built from its own spec, not from any skill. Real material found online is allowed for it (DECISIONS 179).
 
 4. **More music moods.** Moved here from Phase 11 on 2026-12-08 (DECISIONS 208): it waits until Zoltan asks for it.
+5. **Hand a finished video to the GHL Social Planner** (Zoltan, 2026-12-09, an idea only). After Zoltan approves it, the MP4, the caption and the platforms go to GoHighLevel's Social Planner as a draft or a scheduled post, through its API; GoHighLevel posts it to every connected platform, its own approval workflows (Social Post, Approval Requested, Approved, Rejected, Published, Failed) stay in charge. No new tool, no recurring cost, nothing posted without his approval. Not Blotato, not n8n, not Make.
+
+**Held, not decided (2026-12-09):** the hook versions prompt (`reports/prompts/ITV-hook-variants-prompt.md`) may belong to a separate Instagram app rather than to ITV; it waits for Zoltan's decision.
 
 **Not for this app, or not now:** the numbers of published videos and the check before publishing belong to the PDT, and publishing regularly comes first. A cost and time log: later. A learning style: not needed for now.
 
